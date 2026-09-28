@@ -5,3 +5,4 @@ Chuanling Yu
 Andrew Ryu
 Tom Yang
 Caden Sibert
+Aarav Shah
