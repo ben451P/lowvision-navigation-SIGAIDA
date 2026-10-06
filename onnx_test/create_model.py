@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import onnx
 from onnx import helper, TensorProto
 
@@ -38,12 +40,13 @@ graph = helper.make_graph(
     [two]
 )
 
-opset = helper.make_operatorsetid("", 26)
+opset = helper.make_operatorsetid("", 21)
 
 model = helper.make_model(graph, opset_imports=[opset])
 
-model.ir_version = 13
+model.ir_version = 10
 
-onnx.save(model, "models/model.onnx")
+onnx.checker.check_model(model)
+onnx.save(model, Path(__file__).resolve().parent / "models" / "model.onnx")
 
 print("Created models/model.onnx")

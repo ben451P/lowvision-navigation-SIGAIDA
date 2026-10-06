@@ -1,8 +1,14 @@
+#include <filesystem>
+#include <iostream>
 #include <onnxruntime_cxx_api.h>
 #include <vector>
-#include <iostream>
 
-int main() {
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        std::cerr << "Usage: onnx_test <model.onnx>\n";
+        return 1;
+    }
+    const std::filesystem::path model_path{argv[1]};
     try {
         /*
         ONNX Runtime inference roadmap:
@@ -26,20 +32,13 @@ int main() {
         */
 
         // Set up the environment
-        Ort::Env env(
-            ORT_LOGGING_LEVEL_WARNING,
-            "onnx_test"
-        );
+        Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "onnx_test");
 
         // Default configuration
         Ort::SessionOptions session_options;
 
         // Create the environment.
-        Ort::Session session(
-            env,
-            L"../models/model.onnx",
-            session_options
-        );
+        Ort::Session session(env, model_path.c_str(), session_options);
 
         // Inspect the session to check the required input and output count.
 
@@ -58,9 +57,7 @@ int main() {
 
             // Check input names
             auto input_name{session.GetInputNameAllocated(i, allocator)};
-            std::cout << "Name: "
-              << input_name.get()
-              << '\n';
+            std::cout << "Name: " << input_name.get() << '\n';
 
             // Check input tensor info
             Ort::TypeInfo input_type_info{session.GetInputTypeInfo(i)};
@@ -69,8 +66,7 @@ int main() {
             // Check input shape and store it in a vector
             std::vector<int64_t> input_shape{input_tensor_info.GetShape()};
 
-            std::cout << "Element type enum: "
-                      << input_tensor_info.GetElementType() << '\n';
+            std::cout << "Element type enum: " << input_tensor_info.GetElementType() << '\n';
 
             std::cout << "Shape: ";
 
@@ -97,9 +93,7 @@ int main() {
             // Data type
             ONNXTensorElementDataType output_type{output_tensor_info.GetElementType()};
 
-            std::cout << "Element type enum: "
-              << output_type
-              << '\n';
+            std::cout << "Element type enum: " << output_type << '\n';
 
             // Check shape
             std::vector<int64_t> output_shape{output_tensor_info.GetShape()};
@@ -124,37 +118,23 @@ int main() {
         // Create where to ALLOCATE the memroy information
         Ort::MemoryInfo memory_info{
             Ort::MemoryInfo::CreateCpu( // Allocating using normal CPU memory
-                OrtArenaAllocator,
-                OrtMemTypeDefault
-            )
-        };
+                OrtArenaAllocator, OrtMemTypeDefault)};
 
         // Create the real tensor
-        Ort::Value input_tensor{
-            Ort::Value::CreateTensor<float>( // Tensor are float
-                memory_info, // Where to allocate
-                input_data.data(), // Pointer to the first element
-                input_data.size(),
-                input_shape.data(),
-                input_shape.size()
-            )
-        };
+        Ort::Value input_tensor{Ort::Value::CreateTensor<float>( // Tensor are float
+            memory_info,                                         // Where to allocate
+            input_data.data(),                                   // Pointer to the first element
+            input_data.size(), input_shape.data(), input_shape.size())};
 
         // Run it
 
         // First setup the vector of input
-        const char* input_names[]{"x"};
-        const char* output_names[]{"y"};
+        const char *input_names[]{"x"};
+        const char *output_names[]{"y"};
 
         // Run it and return the result into the output tensor.
-        auto output_tensors{session.Run(
-            Ort::RunOptions{nullptr},
-            input_names,
-            &input_tensor,
-            1,
-            output_names,
-            1
-        )};
+        auto output_tensors{
+            session.Run(Ort::RunOptions{nullptr}, input_names, &input_tensor, 1, output_names, 1)};
 
         // Check the output shape before reading its three values.
         if (output_tensors[0].GetTensorTypeAndShapeInfo().GetShape() != input_shape) {
@@ -162,7 +142,7 @@ int main() {
             return 1;
         }
 
-        const float* output_data{output_tensors[0].GetTensorData<float>()};
+        const float *output_data{output_tensors[0].GetTensorData<float>()};
         const std::vector<float> expected_output{2.0f, 4.0f, 6.0f};
 
         std::cout << "Output: ";
@@ -174,11 +154,8 @@ int main() {
             }
         }
         std::cout << "Output matches expected [2, 4, 6]\n";
-    }
-    catch (const Ort::Exception& e) { // Catch possible errors.
-        std::cerr << "ONNX Runtime error: "
-                  << e.what()
-                  << '\n';
+    } catch (const Ort::Exception &e) { // Catch possible errors.
+        std::cerr << "ONNX Runtime error: " << e.what() << '\n';
 
         return 1;
     }
