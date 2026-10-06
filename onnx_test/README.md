@@ -1,7 +1,7 @@
 # C++ perception setup
 
 C++20 demos built by one CMake project:
-- `opencv_demo`: load an image, convert it to grayscale, and save it.
+- `opencv_demo`: save a grayscale image, or run a tiny image-to-image ONNX model.
 - `onnx_test`: run the included multiply-by-two model and verify `[2, 4, 6]`.
 
 ## Prerequisites
@@ -20,6 +20,12 @@ If vcpkg is not installed yet:
 mkdir -p "$HOME/Developer"
 git clone https://github.com/microsoft/vcpkg.git "$HOME/Developer/vcpkg"
 "$HOME/Developer/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+```
+
+If on Windows, do this for the last command instead:
+
+```sh
+& "$HOME/Developer/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
 ```
 
 The manifest lists OpenCV with JPEG/PNG support and ONNX Runtime. CMake installs
@@ -57,17 +63,25 @@ The shared manifest still installs ONNX Runtime.
 
 ```sh
 ./onnx_test/build/opencv_demo onnx_test/assets/sample.ppm onnx_test/build/grayscale.png
+./onnx_test/build/opencv_demo onnx_test/assets/sample.ppm onnx_test/build/darkened.png onnx_test/models/darken_image.onnx
 ./onnx_test/build/onnx_test onnx_test/models/model.onnx
 ```
+
+The second command runs the image demo. Its model multiplies a float image by
+`0.5`: image → `cv::Mat` → resize to 32x32, BGR-to-RGB, `/255`, HWC-to-CHW
+preprocessing → `[1,3,32,32]` ONNX tensor → inference → output tensor →
+CHW-to-HWC, RGB-to-BGR `cv::Mat` → saved color image. The original two-argument
+command still saves a grayscale image. The tiny image model is separate from the
+`[3]` multiply-by-two model used by `onnx_test`.
 
 The 3x2 sample contains red, green, blue, white, black, and gray pixels. Replace
 its path with your own JPEG or PNG to process a real image. The output directory
 must exist; quote paths containing spaces. No GUI is needed. Invalid arguments,
 unreadable input and output-writing failures produce a nonzero exit code.
 
-The ONNX model path is an explicit argument, converted with std::filesystem::path
-for Mac/Windows compatibility. The model uses opset 21 and IR 10 to work with the
-installed runtime; it still computes `y = x * 2`. Optional regeneration requires
+ONNX model paths are explicit arguments, converted with std::filesystem::path
+for Mac/Windows compatibility. Both models use opset 21 and IR 10. The original
+`model.onnx` still computes `y = x * 2`. Optional regeneration requires
 the Python `onnx` package in a virtual environment, then:
 
 ```sh
@@ -79,9 +93,10 @@ Python is not required to run either executable.
 ## Tests and source control
 
 CTest verifies conversion, image dimensions, single-channel output, expected
-pixel values, missing input, missing arguments, invalid output format, and ONNX
-inference. Build outputs and vcpkg_installed are ignored by Git. Commit the
-manifest, code, sample, model, tests, and instructions.
+pixel values, the image model's half-brightness output, missing input, missing
+arguments, invalid output format, and ONNX inference. Build outputs and
+vcpkg_installed are ignored by Git. Commit the manifest, code, sample, models,
+tests, and instructions.
 
 Format using the included clang-format configuration:
 
@@ -97,6 +112,6 @@ The installed vcpkg ONNX/ONNX Runtime combination prints duplicate schema
 registration diagnostics during startup. The inference result is still correct
 and its test passes. The vcpkg port warns that ONNX should be built with
 `ONNX_DISABLE_STATIC_REGISTRATION=ON`; a future dependency configuration update
-should address this. The OpenCV executable is independent of ONNX Runtime.
+should address this. The two-argument grayscale mode does not run inference.
 Apple's linker also reports duplicate OpenCV libraries from the package's link
 list; these did not prevent building or running the image demo.

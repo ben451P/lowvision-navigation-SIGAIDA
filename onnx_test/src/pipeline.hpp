@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <opencv2/imgcodecs.hpp>
 
 // PLACEHOLDER preprocessing: swap in your team's version if it differs.
 // resize -> BGR->RGB -> uint8->float -> /255 -> HWC->CHW
