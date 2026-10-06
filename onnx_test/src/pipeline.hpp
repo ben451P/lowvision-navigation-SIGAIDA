@@ -2,6 +2,9 @@
 // Drop next to detect.hpp. Uses the Ort::Session you already create in main().
 #pragma once
 #include "detect.hpp"
+#include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>  // imread, imwrite
+#include <opencv2/imgproc.hpp> 
 #include <iostream>
 #include <string>
 #include <vector>
