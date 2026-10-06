@@ -1,0 +1,359 @@
+{
+  "metadata": {
+    "schema_version": "1.0",
+    "generated_at_utc": "2026-10-06T02:10:38.338398+00:00",
+    "model": {
+      "path": "C:\\Users\\caden\\Documents\\ChatGPT\\SIGAIDA\\week2b\\models\\yolo11n.pt",
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "family": "YOLO11n pretrained",
+      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
+      "official_asset_checksum_verified": true
+    },
+    "manifest_sha256": null,
+    "source": "user-supplied images; annotations unavailable",
+    "dataset_provenance": null,
+    "versions": {
+      "python": "3.12.4",
+      "torch": "2.14.1+cpu",
+      "ultralytics": "8.3.246",
+      "opencv": "5.0.0",
+      "numpy": "2.5.2"
+    },
+    "hardware": {
+      "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "cpu_count_logical": 28,
+      "torch_threads": 4,
+      "torch_interop_threads": 4,
+      "opencv_threads": 4
+    },
+    "settings": {
+      "device": "cpu",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.7,
+      "rect": false,
+      "verbose": false,
+      "augment": false,
+      "max_det": 300,
+      "random_seed": 0,
+      "threads_requested": 4,
+      "cold_predictor_initialization_passes": 1,
+      "warmup_passes": 1,
+      "repeats_per_image": 1,
+      "match_iou": 0.5,
+      "attention_proxy": true,
+      "include_all_object_detections": true
+    },
+    "candidate_schema": {
+      "class_id": "Zero-based YOLO COCO class index; differs from the original COCO dataset category_id numbering.",
+      "hazard_candidates": "Object detections in five chosen COCO classes, mapped to application candidate categories; no confirmed physical hazard or warning is inferred.",
+      "bbox_xyxy_px": "Continuous pixel coordinates [left, top, right, bottom] in the original image; not the resized model tensor.",
+      "bbox_normalized_xyxy": "The same corners divided by original width and height.",
+      "image_direction": "Bounding-box center in left/center/right horizontal image thirds; not a measured world bearing.",
+      "distance_m": "Always null: this monocular pretrained detector has no calibrated metric depth.",
+      "attention_proxy": "Optional intersection with normalized [0.25, 0.55, 0.75, 1.0] lower-center rectangle; only 2D attention, not evidence of path obstruction or danger."
+    },
+    "limitations": [
+      "No ground-truth labels: precision, recall, F1, TP, FP, and FN are not computed.",
+      "Object candidates and 2D attention overlap do not establish safety, distance, physical hazards, or warning correctness."
+    ]
+  },
+  "images": [
+    {
+      "image_id": "0000_000000000113",
+      "filename": "000000000113.jpg",
+      "image_sha256": "51d5f657eacbc0f37f0d847f903abc90bb33479fa0459fdc64ebbeb5cac34d99",
+      "width": 416,
+      "height": 640,
+      "candidate_count": 3,
+      "hazard_candidates": [
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "confidence": 0.875624,
+          "bbox_xyxy_px": [
+            24.528397,
+            387.991302,
+            414.780212,
+            639.167847
+          ],
+          "bbox_normalized_xyxy": [
+            0.058962,
+            0.606236,
+            0.997068,
+            0.9987
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.532989,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "confidence": 0.639998,
+          "bbox_xyxy_px": [
+            84.386108,
+            379.914307,
+            250.314941,
+            447.230103
+          ],
+          "bbox_normalized_xyxy": [
+            0.202851,
+            0.593616,
+            0.601719,
+            0.698797
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.881793,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "confidence": 0.359754,
+          "bbox_xyxy_px": [
+            13.54863,
+            577.882446,
+            85.655289,
+            639.745728
+          ],
+          "bbox_normalized_xyxy": [
+            0.032569,
+            0.902941,
+            0.205902,
+            0.999603
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.898015,
+          "bbox_xyxy_px": [
+            146.139709,
+            55.262238,
+            340.957336,
+            411.615326
+          ],
+          "bbox_normalized_xyxy": [
+            0.351297,
+            0.086347,
+            0.819609,
+            0.643149
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.888413,
+          "bbox_xyxy_px": [
+            3.218811,
+            34.499817,
+            158.594788,
+            478.576477
+          ],
+          "bbox_normalized_xyxy": [
+            0.007738,
+            0.053906,
+            0.381237,
+            0.747776
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "confidence": 0.875624,
+          "bbox_xyxy_px": [
+            24.528397,
+            387.991302,
+            414.780212,
+            639.167847
+          ],
+          "bbox_normalized_xyxy": [
+            0.058962,
+            0.606236,
+            0.997068,
+            0.9987
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.848169,
+          "bbox_xyxy_px": [
+            341.999146,
+            99.252869,
+            416.0,
+            434.896301
+          ],
+          "bbox_normalized_xyxy": [
+            0.822113,
+            0.155083,
+            1.0,
+            0.679525
+          ]
+        },
+        {
+          "class_id": 41,
+          "coco_class": "cup",
+          "confidence": 0.805774,
+          "bbox_xyxy_px": [
+            80.283234,
+            459.690186,
+            123.178894,
+            512.816406
+          ],
+          "bbox_normalized_xyxy": [
+            0.192989,
+            0.718266,
+            0.296103,
+            0.801276
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "confidence": 0.639998,
+          "bbox_xyxy_px": [
+            84.386108,
+            379.914307,
+            250.314941,
+            447.230103
+          ],
+          "bbox_normalized_xyxy": [
+            0.202851,
+            0.593616,
+            0.601719,
+            0.698797
+          ]
+        },
+        {
+          "class_id": 55,
+          "coco_class": "cake",
+          "confidence": 0.632867,
+          "bbox_xyxy_px": [
+            157.855957,
+            430.811401,
+            395.382446,
+            551.518188
+          ],
+          "bbox_normalized_xyxy": [
+            0.379461,
+            0.673143,
+            0.950439,
+            0.861747
+          ]
+        },
+        {
+          "class_id": 43,
+          "coco_class": "knife",
+          "confidence": 0.610838,
+          "bbox_xyxy_px": [
+            252.97113,
+            363.554382,
+            291.253479,
+            435.966614
+          ],
+          "bbox_normalized_xyxy": [
+            0.608104,
+            0.568054,
+            0.700129,
+            0.681198
+          ]
+        },
+        {
+          "class_id": 45,
+          "coco_class": "bowl",
+          "confidence": 0.503634,
+          "bbox_xyxy_px": [
+            290.219818,
+            402.520752,
+            360.720123,
+            441.551514
+          ],
+          "bbox_normalized_xyxy": [
+            0.697644,
+            0.628939,
+            0.867116,
+            0.689924
+          ]
+        },
+        {
+          "class_id": 43,
+          "coco_class": "knife",
+          "confidence": 0.403581,
+          "bbox_xyxy_px": [
+            252.380493,
+            365.683655,
+            300.839294,
+            447.203064
+          ],
+          "bbox_normalized_xyxy": [
+            0.606684,
+            0.571381,
+            0.723171,
+            0.698755
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "confidence": 0.359754,
+          "bbox_xyxy_px": [
+            13.54863,
+            577.882446,
+            85.655289,
+            639.745728
+          ],
+          "bbox_normalized_xyxy": [
+            0.032569,
+            0.902941,
+            0.205902,
+            0.999603
+          ]
+        }
+      ]
+    }
+  ]
+}

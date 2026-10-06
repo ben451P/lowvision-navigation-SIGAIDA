@@ -1,2 +1,7 @@
 .DS_Store
 .venv/
+__pycache__/
+*.pyc
+week2b/data/
+week2b/models/
+week2b/custom_images/

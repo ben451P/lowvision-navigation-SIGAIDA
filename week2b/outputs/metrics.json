@@ -1,0 +1,450 @@
+{
+  "metadata": {
+    "schema_version": "1.0",
+    "generated_at_utc": "2026-10-06T02:09:55.956549+00:00",
+    "model": {
+      "path": "C:\\Users\\caden\\Documents\\ChatGPT\\SIGAIDA\\week2b\\models\\yolo11n.pt",
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "family": "YOLO11n pretrained",
+      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
+      "official_asset_checksum_verified": true
+    },
+    "manifest_sha256": "ae8a92da7b0b33e42b3a1c2e8b309c3f3fd9a66ef6362a017ee9bc0acf49d607",
+    "source": "COCO128 deterministic smoke-test subset",
+    "dataset_provenance": {
+      "source_url": "https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip",
+      "archive_sha256": "61e5e3028863d8ffc3b81d6a514603954889f0edd5e4b44c4ce60b2da99aeb8e"
+    },
+    "versions": {
+      "python": "3.12.4",
+      "torch": "2.14.1+cpu",
+      "ultralytics": "8.3.246",
+      "opencv": "5.0.0",
+      "numpy": "2.5.2"
+    },
+    "hardware": {
+      "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "cpu_count_logical": 28,
+      "torch_threads": 4,
+      "torch_interop_threads": 4,
+      "opencv_threads": 4
+    },
+    "settings": {
+      "device": "cpu",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.7,
+      "rect": false,
+      "verbose": false,
+      "augment": false,
+      "max_det": 300,
+      "random_seed": 0,
+      "threads_requested": 4,
+      "cold_predictor_initialization_passes": 1,
+      "warmup_passes": 5,
+      "repeats_per_image": 3,
+      "match_iou": 0.5,
+      "attention_proxy": true,
+      "include_all_object_detections": true
+    },
+    "candidate_schema": {
+      "class_id": "Zero-based YOLO COCO class index; differs from the original COCO dataset category_id numbering.",
+      "hazard_candidates": "Object detections in five chosen COCO classes, mapped to application candidate categories; no confirmed physical hazard or warning is inferred.",
+      "bbox_xyxy_px": "Continuous pixel coordinates [left, top, right, bottom] in the original image; not the resized model tensor.",
+      "bbox_normalized_xyxy": "The same corners divided by original width and height.",
+      "image_direction": "Bounding-box center in left/center/right horizontal image thirds; not a measured world bearing.",
+      "distance_m": "Always null: this monocular pretrained detector has no calibrated metric depth.",
+      "attention_proxy": "Optional intersection with normalized [0.25, 0.55, 0.75, 1.0] lower-center rectangle; only 2D attention, not evidence of path obstruction or danger."
+    },
+    "limitations": [
+      "COCO128 contains COCO training images and may overlap the YOLO pretrained model's training data; this is an integration smoke test, not held-out generalization evidence.",
+      "Original YOLO labels are retained for the five target classes; crowded or overlapping objects may be ambiguous, and COCO128 text labels do not expose COCO iscrowd metadata.",
+      "Target-class-negative means no supplied annotation for these five classes, not a safe scene or an absence of physical hazards.",
+      "Ground truth describes objects, not path obstruction, collision risk, distance, warning correctness, or accessibility safety."
+    ]
+  },
+  "sample_count": 12,
+  "evaluation_scope": "Filtered object detection for YOLO COCO class indices 24, 28, 56, 57, 60; does not evaluate hazards or warnings",
+  "object_detection": {
+    "computed": true,
+    "matching": "Same-class, one-to-one, descending-confidence greedy matching at stated IoU threshold; unmatched predictions FP, unmatched annotations FN",
+    "iou_threshold": 0.5,
+    "overall": {
+      "tp": 13,
+      "fp": 6,
+      "fn": 8,
+      "ground_truth_count": 21,
+      "precision": 0.6842105263157895,
+      "recall": 0.6190476190476191,
+      "f1": 0.65
+    },
+    "per_class": [
+      {
+        "class_id": 24,
+        "coco_class": "backpack",
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "ground_truth_count": 4,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      {
+        "class_id": 28,
+        "coco_class": "suitcase",
+        "tp": 4,
+        "fp": 2,
+        "fn": 0,
+        "ground_truth_count": 4,
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8
+      },
+      {
+        "class_id": 56,
+        "coco_class": "chair",
+        "tp": 2,
+        "fp": 1,
+        "fn": 4,
+        "ground_truth_count": 6,
+        "precision": 0.6666666666666666,
+        "recall": 0.3333333333333333,
+        "f1": 0.4444444444444444
+      },
+      {
+        "class_id": 57,
+        "coco_class": "couch",
+        "tp": 2,
+        "fp": 2,
+        "fn": 1,
+        "ground_truth_count": 3,
+        "precision": 0.5,
+        "recall": 0.6666666666666666,
+        "f1": 0.5714285714285714
+      },
+      {
+        "class_id": 60,
+        "coco_class": "dining table",
+        "tp": 3,
+        "fp": 1,
+        "fn": 1,
+        "ground_truth_count": 4,
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75
+      }
+    ],
+    "mAP": null,
+    "mAP_note": "Not computed: single-threshold subset precision/recall/F1 is not mAP."
+  },
+  "timing": {
+    "method": "One cold predictor initialization pass excluded; requested CPU thread count restored afterward and verified; configured warmup passes excluded; repeated sequential batch-size-one CPU runs; in-memory images; wall-clock pipeline includes preprocessing, model, postprocessing, tensor conversion, and JSON candidate mapping; excludes disk I/O and drawing.",
+    "inference_only": {
+      "count": 36,
+      "median_ms": 26.51270000023942,
+      "p95_ms": 28.87295000073209,
+      "min_ms": 25.635599999077385,
+      "max_ms": 29.878800000005867
+    },
+    "pipeline": {
+      "count": 36,
+      "median_ms": 28.411950001100195,
+      "p95_ms": 30.681974998515216,
+      "min_ms": 27.39379999911762,
+      "max_ms": 31.641199999285163
+    },
+    "p95_method": "numpy.percentile linear interpolation over all repeated sample timings; exploratory latency estimate from a small sample",
+    "records": [
+      {
+        "image_id": "000000000009",
+        "repeat": 1,
+        "inference_ms": 27.309400000376627,
+        "preprocess_ms": 1.1182999987795483,
+        "postprocess_ms": 0.3935999993700534,
+        "pipeline_ms": 29.02929999982007
+      },
+      {
+        "image_id": "000000000009",
+        "repeat": 2,
+        "inference_ms": 25.729900000442285,
+        "preprocess_ms": 1.168300001154421,
+        "postprocess_ms": 0.3940999995393213,
+        "pipeline_ms": 27.457700001832563
+      },
+      {
+        "image_id": "000000000009",
+        "repeat": 3,
+        "inference_ms": 26.28049999839277,
+        "preprocess_ms": 1.2001000031887088,
+        "postprocess_ms": 0.4050999996252358,
+        "pipeline_ms": 28.048699998180382
+      },
+      {
+        "image_id": "000000000025",
+        "repeat": 1,
+        "inference_ms": 25.635599999077385,
+        "preprocess_ms": 1.1620000004768372,
+        "postprocess_ms": 0.4181000003882218,
+        "pipeline_ms": 27.39379999911762
+      },
+      {
+        "image_id": "000000000025",
+        "repeat": 2,
+        "inference_ms": 28.817200000048615,
+        "preprocess_ms": 1.2191000023449305,
+        "postprocess_ms": 0.3676999986055307,
+        "pipeline_ms": 30.549999999493593
+      },
+      {
+        "image_id": "000000000025",
+        "repeat": 3,
+        "inference_ms": 26.25859999898239,
+        "preprocess_ms": 1.196099998196587,
+        "postprocess_ms": 0.39169999945443124,
+        "pipeline_ms": 27.99339999910444
+      },
+      {
+        "image_id": "000000000030",
+        "repeat": 1,
+        "inference_ms": 26.608600001054583,
+        "preprocess_ms": 1.1503999994602054,
+        "postprocess_ms": 0.3777999991143588,
+        "pipeline_ms": 28.304800001933472
+      },
+      {
+        "image_id": "000000000030",
+        "repeat": 2,
+        "inference_ms": 26.832499999727588,
+        "preprocess_ms": 1.2003999981970992,
+        "postprocess_ms": 0.38610000046901405,
+        "pipeline_ms": 30.230299998947885
+      },
+      {
+        "image_id": "000000000030",
+        "repeat": 3,
+        "inference_ms": 28.37569999974221,
+        "preprocess_ms": 1.1593999988690484,
+        "postprocess_ms": 0.3772000018216204,
+        "pipeline_ms": 30.073200003243983
+      },
+      {
+        "image_id": "000000000034",
+        "repeat": 1,
+        "inference_ms": 25.78449999782606,
+        "preprocess_ms": 1.1583000014070421,
+        "postprocess_ms": 0.3789000002143439,
+        "pipeline_ms": 27.49709999989136
+      },
+      {
+        "image_id": "000000000034",
+        "repeat": 2,
+        "inference_ms": 25.69470000162255,
+        "preprocess_ms": 1.2806000013370067,
+        "postprocess_ms": 0.39169999945443124,
+        "pipeline_ms": 27.511000000231434
+      },
+      {
+        "image_id": "000000000034",
+        "repeat": 3,
+        "inference_ms": 25.977499997679843,
+        "preprocess_ms": 1.1420000009820797,
+        "postprocess_ms": 0.3938999980164226,
+        "pipeline_ms": 29.049099997791927
+      },
+      {
+        "image_id": "000000000110",
+        "repeat": 1,
+        "inference_ms": 28.33960000134539,
+        "preprocess_ms": 1.219399997353321,
+        "postprocess_ms": 0.4028999974252656,
+        "pipeline_ms": 30.19950000089011
+      },
+      {
+        "image_id": "000000000110",
+        "repeat": 2,
+        "inference_ms": 25.723499999003252,
+        "preprocess_ms": 1.3975999972899444,
+        "postprocess_ms": 0.40529999751015566,
+        "pipeline_ms": 27.737999997043516
+      },
+      {
+        "image_id": "000000000110",
+        "repeat": 3,
+        "inference_ms": 26.311499997973442,
+        "preprocess_ms": 1.3316999975359067,
+        "postprocess_ms": 0.39149999793153256,
+        "pipeline_ms": 28.24719999989611
+      },
+      {
+        "image_id": "000000000113",
+        "repeat": 1,
+        "inference_ms": 26.419699999678414,
+        "preprocess_ms": 1.1986999998043757,
+        "postprocess_ms": 0.41250000140280463,
+        "pipeline_ms": 28.254299999389332
+      },
+      {
+        "image_id": "000000000113",
+        "repeat": 2,
+        "inference_ms": 26.458600001205923,
+        "preprocess_ms": 1.1448000004747882,
+        "postprocess_ms": 0.3955000029236544,
+        "pipeline_ms": 28.188600001158193
+      },
+      {
+        "image_id": "000000000113",
+        "repeat": 3,
+        "inference_ms": 25.98289999878034,
+        "preprocess_ms": 1.1917999981960747,
+        "postprocess_ms": 0.3949000019929372,
+        "pipeline_ms": 27.776500002801185
+      },
+      {
+        "image_id": "000000000241",
+        "repeat": 1,
+        "inference_ms": 26.189799998974195,
+        "preprocess_ms": 1.1634000002231915,
+        "postprocess_ms": 0.398300002416363,
+        "pipeline_ms": 29.608299999381416
+      },
+      {
+        "image_id": "000000000241",
+        "repeat": 2,
+        "inference_ms": 28.51860000009765,
+        "preprocess_ms": 1.1061000004701782,
+        "postprocess_ms": 0.3997999992861878,
+        "pipeline_ms": 30.21660000013071
+      },
+      {
+        "image_id": "000000000241",
+        "repeat": 3,
+        "inference_ms": 26.006299998698523,
+        "preprocess_ms": 1.1841000014101155,
+        "postprocess_ms": 0.39760000072419643,
+        "pipeline_ms": 27.769699998316355
+      },
+      {
+        "image_id": "000000000257",
+        "repeat": 1,
+        "inference_ms": 26.745600000140257,
+        "preprocess_ms": 1.115799997933209,
+        "postprocess_ms": 0.4251000027579721,
+        "pipeline_ms": 28.526899997814326
+      },
+      {
+        "image_id": "000000000257",
+        "repeat": 2,
+        "inference_ms": 25.688600002467865,
+        "preprocess_ms": 1.15880000157631,
+        "postprocess_ms": 0.43880000157514587,
+        "pipeline_ms": 27.493500001583016
+      },
+      {
+        "image_id": "000000000257",
+        "repeat": 3,
+        "inference_ms": 26.02620000106981,
+        "preprocess_ms": 1.196899997012224,
+        "postprocess_ms": 0.41000000055646524,
+        "pipeline_ms": 27.839500002301065
+      },
+      {
+        "image_id": "000000000260",
+        "repeat": 1,
+        "inference_ms": 26.869999997870764,
+        "preprocess_ms": 1.5409999978146516,
+        "postprocess_ms": 0.40749999971012585,
+        "pipeline_ms": 29.035399998974754
+      },
+      {
+        "image_id": "000000000260",
+        "repeat": 2,
+        "inference_ms": 27.16090000103577,
+        "preprocess_ms": 1.3449000034597702,
+        "postprocess_ms": 0.4072999981872272,
+        "pipeline_ms": 29.10630000042147
+      },
+      {
+        "image_id": "000000000260",
+        "repeat": 3,
+        "inference_ms": 26.918400002614362,
+        "preprocess_ms": 1.5974000016285572,
+        "postprocess_ms": 0.4079000027559232,
+        "pipeline_ms": 30.627199997979915
+      },
+      {
+        "image_id": "000000000328",
+        "repeat": 1,
+        "inference_ms": 29.878800000005867,
+        "preprocess_ms": 1.1568000008992385,
+        "postprocess_ms": 0.41170000258716755,
+        "pipeline_ms": 31.641199999285163
+      },
+      {
+        "image_id": "000000000328",
+        "repeat": 2,
+        "inference_ms": 26.566799999272916,
+        "preprocess_ms": 1.168300001154421,
+        "postprocess_ms": 0.38559999666176736,
+        "pipeline_ms": 28.291400001762668
+      },
+      {
+        "image_id": "000000000328",
+        "repeat": 3,
+        "inference_ms": 26.895899998635286,
+        "preprocess_ms": 1.2022999981127214,
+        "postprocess_ms": 0.37599999996018596,
+        "pipeline_ms": 28.647400002228096
+      },
+      {
+        "image_id": "000000000384",
+        "repeat": 1,
+        "inference_ms": 26.73779999895487,
+        "preprocess_ms": 1.1866999993799254,
+        "postprocess_ms": 0.4045000023324974,
+        "pipeline_ms": 28.519100000266917
+      },
+      {
+        "image_id": "000000000384",
+        "repeat": 2,
+        "inference_ms": 26.23920000041835,
+        "preprocess_ms": 1.1181000008946285,
+        "postprocess_ms": 0.3795000011450611,
+        "pipeline_ms": 27.902199999516597
+      },
+      {
+        "image_id": "000000000384",
+        "repeat": 3,
+        "inference_ms": 25.696500000776723,
+        "preprocess_ms": 1.1492000012367498,
+        "postprocess_ms": 0.3782999992836267,
+        "pipeline_ms": 27.399800001148833
+      },
+      {
+        "image_id": "000000000572",
+        "repeat": 1,
+        "inference_ms": 26.794000001245877,
+        "preprocess_ms": 1.1635999981081113,
+        "postprocess_ms": 0.3857000010611955,
+        "pipeline_ms": 28.53260000119917
+      },
+      {
+        "image_id": "000000000572",
+        "repeat": 2,
+        "inference_ms": 26.734099999885075,
+        "preprocess_ms": 1.192200001241872,
+        "postprocess_ms": 0.3934999986086041,
+        "pipeline_ms": 30.14959999927669
+      },
+      {
+        "image_id": "000000000572",
+        "repeat": 3,
+        "inference_ms": 29.040200002782512,
+        "preprocess_ms": 1.1248000009800307,
+        "postprocess_ms": 0.509299999976065,
+        "pipeline_ms": 30.84630000012112
+      }
+    ]
+  }
+}
