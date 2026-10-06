@@ -19,8 +19,8 @@ if(BUILD_ONNX_TEST)
         PATH_SUFFIXES onnxruntime
         REQUIRED)
     add_executable(onnx_test src/main.cpp)
-    target_include_directories(onnx_test PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
-    target_link_libraries(onnx_test PRIVATE onnxruntime::onnxruntime)
+    target_include_directories(onnx_test PRIVATE ${ONNXRUNTIME_INCLUDE_DIR} ${OpenCV_INCLUDE_DIRS})
+    target_link_libraries(onnx_test PRIVATE onnxruntime::onnxruntime ${OpenCV_LIBS})
 endif()
 
 include(CTest)

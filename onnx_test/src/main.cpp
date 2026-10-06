@@ -2,9 +2,10 @@
 #include <iostream>
 #include <onnxruntime_cxx_api.h>
 #include <vector>
+#include "pipeline.hpp"
 
 int main(int argc, char *argv[]) {
-    if (argc != 2) {
+    if (argc != 2 && argc != 4) {
         std::cerr << "Usage: onnx_test <model.onnx>\n";
         return 1;
     }
@@ -39,6 +40,7 @@ int main(int argc, char *argv[]) {
 
         // Create the environment.
         Ort::Session session(env, model_path.c_str(), session_options);
+        if (argc == 4) return runDetection(session, argv[2], argv[3]);
 
         // Inspect the session to check the required input and output count.
 
@@ -157,6 +159,9 @@ int main(int argc, char *argv[]) {
     } catch (const Ort::Exception &e) { // Catch possible errors.
         std::cerr << "ONNX Runtime error: " << e.what() << '\n';
 
+        return 1;
+    } catch (const cv::Exception &e) {
+        std::cerr << "OpenCV error: " << e.what() << '\n';
         return 1;
     }
     return 0;
