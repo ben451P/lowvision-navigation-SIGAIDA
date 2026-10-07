@@ -1,5 +1,5 @@
 .DS_Store
 .venv/
-onnx_test/build
-onnx_test/vcpkg_installed/
-onnx_test/build-*/
+perception/build/
+perception/build-*/
+perception/vcpkg_installed/

@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "${workspaceFolder}/onnx_test"
+    "cmake.sourceDirectory": "${workspaceFolder}/perception",
+    "cmake.buildDirectory": "${workspaceFolder}/perception/build"
 }

@@ -1,6 +1,8 @@
+#include "preprocess.hpp"
+
+#include <onnxruntime_cxx_api.h>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
-#include <onnxruntime_cxx_api.h>
 
 #include <filesystem>
 #include <iostream>
@@ -31,31 +33,24 @@ int main(int argc, char *argv[]) {
                 session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape() != shape ||
                 session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetElementType() !=
                     ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
-                std::cerr << "Expected one float32 input and output with input shape [1, 3, 32, 32]\n";
+                std::cerr
+                    << "Expected one float32 input and output with input shape [1, 3, 32, 32]\n";
                 return 1;
             }
 
-            cv::Mat resized, rgb, normalized;
-            cv::resize(input, resized, cv::Size(width, height));
-            cv::cvtColor(resized, rgb, cv::COLOR_BGR2RGB);
-            rgb.convertTo(normalized, CV_32FC3, 1.0 / 255.0);
+            std::vector<float> chw = preprocessRgbChw(input, cv::Size(width, height));
 
-            std::vector<float> chw(3 * height * width);
-            std::vector<cv::Mat> planes;
-            for (int c = 0; c < 3; ++c)
-                planes.emplace_back(height, width, CV_32F, chw.data() + c * height * width);
-            cv::split(normalized, planes);
-
-            Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-            Ort::Value tensor = Ort::Value::CreateTensor<float>(
-                memory, chw.data(), chw.size(), shape.data(), shape.size());
+            Ort::MemoryInfo memory =
+                Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+            Ort::Value tensor = Ort::Value::CreateTensor<float>(memory, chw.data(), chw.size(),
+                                                                shape.data(), shape.size());
             Ort::AllocatorWithDefaultOptions allocator;
             auto input_name = session.GetInputNameAllocated(0, allocator);
             auto output_name = session.GetOutputNameAllocated(0, allocator);
             const char *input_names[]{input_name.get()};
             const char *output_names[]{output_name.get()};
-            auto outputs = session.Run(Ort::RunOptions{nullptr}, input_names, &tensor, 1,
-                                       output_names, 1);
+            auto outputs =
+                session.Run(Ort::RunOptions{nullptr}, input_names, &tensor, 1, output_names, 1);
             auto output_info = outputs[0].GetTensorTypeAndShapeInfo();
             if (output_info.GetShape() != shape ||
                 output_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
@@ -67,8 +62,7 @@ int main(int argc, char *argv[]) {
             float *output_data = outputs[0].GetTensorMutableData<float>();
             std::vector<cv::Mat> output_planes;
             for (int c = 0; c < 3; ++c)
-                output_planes.emplace_back(height, width, CV_32F,
-                                           output_data + c * height * width);
+                output_planes.emplace_back(height, width, CV_32F, output_data + c * height * width);
             cv::Mat output_rgb, output_bgr, output_image;
             cv::merge(output_planes, output_rgb);
             cv::cvtColor(output_rgb, output_bgr, cv::COLOR_RGB2BGR);

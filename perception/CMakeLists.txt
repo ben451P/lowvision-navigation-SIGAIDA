@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(onnx_test LANGUAGES CXX)
+project(perception LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,21 +7,19 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(OpenCV CONFIG REQUIRED COMPONENTS core imgproc imgcodecs)
 find_package(onnxruntime CONFIG REQUIRED)
-find_path(ONNXRUNTIME_INCLUDE_DIR
-    NAMES onnxruntime_cxx_api.h
-    PATH_SUFFIXES onnxruntime
-    REQUIRED)
-add_executable(opencv_demo src/opencv_demo.cpp)
-target_include_directories(opencv_demo PRIVATE ${OpenCV_INCLUDE_DIRS} ${ONNXRUNTIME_INCLUDE_DIR})
-target_link_libraries(opencv_demo PRIVATE ${OpenCV_LIBS} onnxruntime::onnxruntime)
+find_path(ONNXRUNTIME_INCLUDE_DIR NAMES onnxruntime_cxx_api.h
+    PATH_SUFFIXES onnxruntime REQUIRED)
 
-option(BUILD_ONNX_TEST "Build the ONNX Runtime inference demo" ON)
-if(BUILD_ONNX_TEST)
-    find_package(Threads REQUIRED)
-    add_executable(onnx_test src/main.cpp)
-    target_include_directories(onnx_test PRIVATE ${ONNXRUNTIME_INCLUDE_DIR} ${OpenCV_INCLUDE_DIRS})
-    target_link_libraries(onnx_test PRIVATE onnxruntime::onnxruntime ${OpenCV_LIBS})
-endif()
+add_library(perception_core src/preprocess.cpp src/detector.cpp)
+target_include_directories(perception_core PUBLIC src ${OpenCV_INCLUDE_DIRS} ${ONNXRUNTIME_INCLUDE_DIR})
+target_link_libraries(perception_core PUBLIC ${OpenCV_LIBS} onnxruntime::onnxruntime)
+
+add_executable(detect_image src/detect_image.cpp)
+target_link_libraries(detect_image PRIVATE perception_core)
+
+# Integration demo: grayscale OpenCV path or image-to-image ONNX smoke model.
+add_executable(opencv_demo examples/opencv_demo.cpp)
+target_link_libraries(opencv_demo PRIVATE perception_core)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -58,8 +56,4 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/sample.ppm"
         "${CMAKE_CURRENT_BINARY_DIR}/unsupported.invalid")
     set_tests_properties(opencv_bad_output PROPERTIES WILL_FAIL TRUE)
-    if(BUILD_ONNX_TEST)
-        add_test(NAME onnx_inference COMMAND onnx_test
-            "${CMAKE_CURRENT_SOURCE_DIR}/models/model.onnx")
-    endif()
 endif()
