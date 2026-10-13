@@ -1,0 +1,4 @@
+# Match the YOLO11 API used and verified in last week's prototype.
+ultralytics==8.3.246
+PyYAML>=6.0,<7
+Pillow>=10,<13

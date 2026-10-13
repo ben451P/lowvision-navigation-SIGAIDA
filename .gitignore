@@ -5,3 +5,8 @@ __pycache__/
 week2b/data/
 week2b/models/
 week2b/custom_images/
+hazard_detection/data/
+hazard_detection/runs/
+*.pt
+*.onnx
+*.cache
