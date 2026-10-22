@@ -1,0 +1,2 @@
+ultralytics==8.4.183
+opencv-python==4.14.0.94

@@ -1,0 +1,4 @@
+ultralytics==8.4.183
+onnx==1.23.2
+onnxruntime==1.31.0
+opencv-python==4.14.0.94

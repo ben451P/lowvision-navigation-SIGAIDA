@@ -7,12 +7,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(OpenCV CONFIG REQUIRED COMPONENTS core imgproc imgcodecs)
 find_package(onnxruntime CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 find_path(ONNXRUNTIME_INCLUDE_DIR NAMES onnxruntime_cxx_api.h
     PATH_SUFFIXES onnxruntime REQUIRED)
 
-add_library(perception_core src/preprocess.cpp src/detector.cpp)
+add_library(perception_core src/preprocess.cpp src/detector.cpp src/yoloe_detector.cpp)
 target_include_directories(perception_core PUBLIC src ${OpenCV_INCLUDE_DIRS} ${ONNXRUNTIME_INCLUDE_DIR})
-target_link_libraries(perception_core PUBLIC ${OpenCV_LIBS} onnxruntime::onnxruntime)
+target_link_libraries(perception_core PUBLIC ${OpenCV_LIBS} onnxruntime::onnxruntime nlohmann_json::nlohmann_json)
 
 add_executable(detect_image src/detect_image.cpp)
 target_link_libraries(detect_image PRIVATE perception_core)
@@ -23,6 +24,9 @@ target_link_libraries(opencv_demo PRIVATE perception_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(verify_yoloe_decode tests/verify_yoloe_decode.cpp)
+    target_link_libraries(verify_yoloe_decode PRIVATE perception_core)
+    add_test(NAME yoloe_decode COMMAND verify_yoloe_decode)
     add_executable(verify_grayscale tests/verify_grayscale.cpp)
     target_include_directories(verify_grayscale PRIVATE ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(verify_grayscale PRIVATE ${OpenCV_LIBS})

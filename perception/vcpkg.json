@@ -5,6 +5,7 @@
       "default-features": false,
       "features": ["jpeg", "png"]
     },
-    "onnxruntime"
+    "onnxruntime",
+    "nlohmann-json"
   ]
 }

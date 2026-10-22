@@ -9,16 +9,17 @@
 ## Repository map
 
 - `perception/src/preprocess.*` converts a BGR image to resized RGB float32 CHW data for the current paths.
-- `perception/src/detector.*` wraps ONNX inference and currently parses a YOLOv8-style `[1, 4 + classes, candidates]` output with class-agnostic NMS. `detect_image.cpp` provides the provisional detector CLI.
+- `perception/src/detector.*` wraps ONNX inference and currently parses a YOLOv8-style `[1, 4 + classes, candidates]` output with class-agnostic NMS. `detect_image.cpp` selects the legacy path or the tagged YOLOE path.
 - `perception/examples/opencv_demo.cpp` provides grayscale and 32x32 darkening integration demos. `perception/models/darken_image.onnx` is an image-to-image smoke model, not a detector.
-- `perception/tests/` and CTest verify the demos and CLI error paths. There is no detector model or detector integration test yet.
+- `perception/src/yoloe_detector.*` handles the metadata-validated YOLOE raw segmentation export, letterboxing and class-aware NMS. `perception/tools/export_yoloe.py` creates that contract; `run_cpp_pipeline.py` caches exports and calls C++.
+- `perception/tests/` and CTest verify demos, CLI errors and YOLOE postprocessing. `verify_yoloe_integration.py` separately compares real-model inference and requires downloaded/exported weights.
 - `perception/tools/create_model.py` optionally regenerates the darkening model; Python `onnx` is not required to build or run the C++ targets.
 - `perception/CMakeLists.txt`, `vcpkg.json`, and `README.md` define build dependencies and usage. Check the README against code when behavior matters.
 
 ## Perception changes
 
 - Identify the actual model contract before changing detector behavior: input names, type, dimensions, color order, resize or letterbox rule, normalization, output names and layout, score semantics, coordinate system, and class labels. Ask for missing details rather than assuming the smoke model or provisional YOLOv8 parser matches.
-- Keep preprocessing and box coordinate reversal consistent. The current code stretches images to the model size and scales x and y independently; letterboxing needs different coordinate reversal.
+- Keep preprocessing and box coordinate reversal consistent. The legacy path stretches images; YOLOE letterboxes and reverses padding plus the rounded horizontal/vertical resize gains.
 - Check tensor shapes and bounds before reading output data. Keep buffers wrapped by OpenCV or ONNX Runtime alive through their use.
 - Prefer small, explicit functions and limited dependencies. Add focused tests for behavior changes. A detector integration test needs a known detector model and expected detections; the current image smoke test is not detector validation.
 

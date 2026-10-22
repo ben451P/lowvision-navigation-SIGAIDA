@@ -3,3 +3,10 @@
 perception/build/
 perception/build-*/
 perception/vcpkg_installed/
+__pycache__/
+*.pyc
+results/
+*.pt
+mobileclip*.ts
+perception/prototype/.cache/
+perception/models/generated/
