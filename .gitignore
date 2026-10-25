@@ -8,12 +8,12 @@ perception/vcpkg_installed/
 perception/model-prep/.venv/
 
 # Model weights and embeddings
-perception/model-prep/*.pt
-perception/model-prep/*.npz
-perception/model-prep/*.ts
+perception/models/*.pt
+perception/models/*.npz
+perception/models/*.ts
 
 # Generated ONNX models
 perception/models/*.onnx
 
 # Python caches
-perception/__pycache__/
+perception/model-prep/__pycache__/
