@@ -3,3 +3,17 @@
 perception/build/
 perception/build-*/
 perception/vcpkg_installed/
+
+# Python environment
+perception/model-prep/.venv/
+
+# Model weights and embeddings
+perception/model-prep/*.pt
+perception/model-prep/*.npz
+perception/model-prep/*.ts
+
+# Generated ONNX models
+perception/models/*.onnx
+
+# Python caches
+perception/__pycache__/
