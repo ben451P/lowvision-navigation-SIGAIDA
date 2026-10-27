@@ -1,0 +1,83 @@
+{
+  "backend": "cpp_onnxruntime_cpu",
+  "box_format": "xyxy_original_image_pixels",
+  "confidence_threshold": 0.25,
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "detection_count": 5,
+  "detections": [
+    {
+      "box_xyxy": [
+        294,
+        218,
+        353,
+        313
+      ],
+      "class_id": 1,
+      "confidence": 0.8502212762832642,
+      "label": "chair"
+    },
+    {
+      "box_xyxy": [
+        425,
+        157,
+        464,
+        290
+      ],
+      "class_id": 0,
+      "confidence": 0.7538200616836548,
+      "label": "person"
+    },
+    {
+      "box_xyxy": [
+        361,
+        218,
+        415,
+        306
+      ],
+      "class_id": 1,
+      "confidence": 0.7293046712875366,
+      "label": "chair"
+    },
+    {
+      "box_xyxy": [
+        408,
+        220,
+        443,
+        306
+      ],
+      "class_id": 1,
+      "confidence": 0.7089589238166809,
+      "label": "chair"
+    },
+    {
+      "box_xyxy": [
+        383,
+        172,
+        408,
+        217
+      ],
+      "class_id": 0,
+      "confidence": 0.5086913704872131,
+      "label": "person"
+    }
+  ],
+  "image_height": 426,
+  "image_width": 640,
+  "input_filename": "original.jpg",
+  "iou_threshold": null,
+  "model": "yoloe-26n-seg.onnx",
+  "nms_applied": false,
+  "onnxruntime_version": "1.23.2",
+  "pipeline_ms_excluding_model_load": 35.672709,
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "schema_version": 1,
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_sha256": "ffe0f0cec3b2e27aab1967229cdf0a0d7751dcdd5800322f0b8ac0dffb3b8a8d"
+}

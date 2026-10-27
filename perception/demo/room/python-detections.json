@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "backend": "python_onnxruntime_cpu",
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "model": "yoloe-26n-seg.onnx",
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_filename": "000000000139.jpg",
+  "input_sha256": "ffe0f0cec3b2e27aab1967229cdf0a0d7751dcdd5800322f0b8ac0dffb3b8a8d",
+  "created_utc": "2026-10-27T21:29:19.867304+00:00",
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "confidence_threshold": 0.25,
+  "nms_applied": false,
+  "image_width": 640,
+  "image_height": 426,
+  "geometry": {
+    "width": 640,
+    "height": 426,
+    "resized_width": 640,
+    "resized_height": 426,
+    "left": 0,
+    "top": 107
+  },
+  "box_format": "xyxy_original_image_pixels",
+  "detection_count": 5,
+  "detections": [
+    {
+      "class_id": 1,
+      "label": "chair",
+      "confidence": 0.8502212762832642,
+      "box_xyxy": [
+        294.78082275390625,
+        218.80258178710938,
+        352.1553649902344,
+        312.7408447265625
+      ]
+    },
+    {
+      "class_id": 0,
+      "label": "person",
+      "confidence": 0.7538205981254578,
+      "box_xyxy": [
+        425.3984680175781,
+        157.23583984375,
+        463.8100280761719,
+        289.79718017578125
+      ]
+    },
+    {
+      "class_id": 1,
+      "label": "chair",
+      "confidence": 0.7293050289154053,
+      "box_xyxy": [
+        361.78582763671875,
+        218.56573486328125,
+        414.8662414550781,
+        305.6288146972656
+      ]
+    },
+    {
+      "class_id": 1,
+      "label": "chair",
+      "confidence": 0.7089575529098511,
+      "box_xyxy": [
+        408.8972473144531,
+        220.21710205078125,
+        442.8048095703125,
+        305.1536865234375
+      ]
+    },
+    {
+      "class_id": 0,
+      "label": "person",
+      "confidence": 0.5086906552314758,
+      "box_xyxy": [
+        383.88201904296875,
+        172.66390991210938,
+        407.2043151855469,
+        216.13955688476562
+      ]
+    }
+  ],
+  "inference_ms": 33.79249999852618,
+  "prototype_shape": [
+    1,
+    32,
+    160,
+    160
+  ],
+  "opencv_version": "4.14.0",
+  "onnxruntime_version": "1.31.0"
+}

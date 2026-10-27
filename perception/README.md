@@ -26,6 +26,8 @@ A pretrained **YOLOE-26n segmentation model** has also been configured with SIGA
 
 **Start here: [Parts 3 and 4 — inference, saved references and C++ comparison](model-prep/INFERENCE.md).**
 
+**Presentation demo:** [Original → Python → C++ room-photo comparison](demo/room/README.md), with run commands and saved detection results.
+
 ## 1. Project Layout
 
 ```text
