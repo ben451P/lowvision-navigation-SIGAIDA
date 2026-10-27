@@ -10,3 +10,14 @@ results/
 mobileclip*.ts
 perception/prototype/.cache/
 perception/models/generated/
+
+# Python environment
+perception/model-prep/.venv/
+# Model weights and embeddings
+perception/models/*.pt
+perception/models/*.npz
+perception/models/*.ts
+# Generated ONNX models
+perception/models/*.onnx
+# Python caches
+perception/model-prep/__pycache__/

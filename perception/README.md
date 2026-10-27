@@ -1,30 +1,72 @@
-# SIGAIDA C++ perception
+# Low-vision C++ Perception
 
-## Week 4: photo + descriptions -> C++ detections
+This C++20 project uses OpenCV and ONNX Runtime to develop the perception pipeline for SIGAIDA's blind-navigation system.
 
-**Choose a photo and object names -> Python prepares the model -> C++ finds objects
--> save a labeled photo, detection details and a review template.**
+The intended pipeline is:
 
-This C++20 project uses OpenCV and ONNX Runtime. The YOLOE path is a basic CPU
-prototype, tested on macOS. It supports changing what to look for by exporting a
-new model for each object list. It does not learn from mistakes.
+```text
+Image / Camera
+    ↓
+Preprocessing (OpenCV)
+    ↓
+ONNX Runtime Inference
+    ↓
+Postprocessing
+    ↓
+Structured Object Detections
+    ↓
+Downstream SIGAIDA Components
+```
 
-For the easiest browser demo, use [the Python/Colab notebook](prototype/README.md).
-See [what was tested and known limitations](prototype/VALIDATION.md).
+The project currently includes a working OpenCV + ONNX Runtime integration demo and a provisional object detector.
 
-## Layout
+A pretrained **YOLOE-26n segmentation model** has also been configured with SIGAIDA's target classes, exported to ONNX, and structurally validated.
 
-- `src/`: shared preprocessing, legacy detector, YOLOE parser, and `detect_image` CLI.
-- `tools/export_yoloe.py`: prepares a model with your descriptions and embeds its labels.
-- `tools/run_cpp_pipeline.py`: exports/caches models, calls C++, and saves each experiment.
-- `prototype/`: Python baseline and self-contained Colab notebook.
-- `examples/opencv_demo.cpp`: grayscale conversion and a 32x32 image-to-image ONNX integration demo.
-- `models/darken_image.onnx`: smoke model that multiplies image values by `0.5`; it is not an object detector.
-- `tests/`: pixel checks used by CTest. `tools/create_model.py` optionally regenerates the smoke model with Python `onnx`.
+**Current status:** YOLOE model preparation and export are complete. Python ONNX Runtime inference testing and integration into the C++ detector are still pending.
 
-## Build
+## 1. Project Layout
 
-Requirements: C++20 compiler, CMake 3.20+, Ninja, and vcpkg. The manifest installs OpenCV with JPEG/PNG support, ONNX Runtime and nlohmann-json. Python is not needed for the C++ build. Set the toolchain path to your vcpkg installation.
+```text
+perception/
+├── src/                  # C++ preprocessing and provisional detector
+├── examples/             # OpenCV and ONNX Runtime demos
+├── tests/                # CTest tests
+├── tools/                # Utility scripts
+├── assets/               # Sample images
+│
+├── model-prep/           # YOLOE model preparation and export
+│   ├── model_config.py
+│   ├── prepare_yoloe.py
+│   ├── export_yoloe.py
+│   ├── inspect_onnx.py
+│   └── README.md
+│
+├── models/               # Model artifacts
+│   ├── darken_image.onnx
+│   ├── yoloe-26n-seg.pt
+│   ├── yoloe-26n-seg.onnx
+│   ├── sigaida_vocab.npz
+│   └── mobileclip2_b.ts
+│
+└── CMakeLists.txt
+```
+
+Some model artifacts and generated files may be excluded from Git and must be obtained separately.
+
+## 2. Build
+
+Requirements:
+
+- C++20 compiler
+- CMake 3.20+
+- Ninja
+- vcpkg
+
+The vcpkg manifest installs OpenCV with JPEG/PNG support and ONNX Runtime.
+
+Python is not required for the C++ build. It is used separately for model preparation and export.
+
+Set the toolchain path to your local vcpkg installation.
 
 From the repository root in Windows PowerShell:
 
@@ -34,25 +76,17 @@ cmake -S perception -B perception/build -G Ninja `
   -DCMAKE_TOOLCHAIN_FILE="$HOME/Developer/vcpkg/scripts/buildsystems/vcpkg.cmake" `
   -DVCPKG_INSTALLED_DIR="$PWD/perception/vcpkg_installed" `
   -DVCPKG_TARGET_TRIPLET=x64-windows
+
 cmake --build perception/build
+
 ctest --test-dir perception/build --output-on-failure
 ```
 
-On macOS or Linux, use the same CMake source and build paths with shell continuation `\` and omit the Windows triplet unless needed. Tested on Apple Silicon with OpenCV 4.14.0, ONNX Runtime 1.23.2 and nlohmann-json 3.12.0. Windows and Linux have not been validated for this new YOLOE path.
+On macOS or Linux, use the same CMake source and build paths with shell continuation `\` and omit the Windows triplet unless needed.
 
-Example for Apple Silicon:
+Previously tested with OpenCV 4.14.0 and ONNX Runtime 1.23.2.
 
-```sh
-cmake -S perception -B perception/build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE="$HOME/Developer/vcpkg/scripts/buildsystems/vcpkg.cmake" \
-  -DVCPKG_INSTALLED_DIR="$PWD/perception/vcpkg_installed" \
-  -DVCPKG_TARGET_TRIPLET=arm64-osx
-cmake --build perception/build
-ctest --test-dir perception/build --output-on-failure
-```
-
-## Run the integration demo
+## 3. Run the Integration Demo
 
 The two-argument mode converts an image to grayscale:
 
@@ -66,112 +100,172 @@ The three-argument mode runs the darkening ONNX model:
 .\perception\build\opencv_demo.exe perception\assets\original.png perception\build\darkened-original.png perception\models\darken_image.onnx
 ```
 
-The image path is `cv::imread` -> resize to 32x32 -> BGR to RGB -> float32 values in `[0, 1]` -> CHW tensor -> `session.Run()` -> RGB output image. The model halves the values, so the result is approximately half as bright. Output directories must already exist.
+The image processing path is:
 
-## Run the description-driven C++ pipeline
-
-After building above, set up Python once. Run these commands from the repository root:
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r perception/tools/requirements-export.txt
-python perception/tools/run_cpp_pipeline.py /path/to/photo.jpg --prompts "chair,towel,hat"
+```text
+cv::imread
+    ↓
+Resize to 32×32
+    ↓
+BGR → RGB
+    ↓
+Normalize to float32 [0, 1]
+    ↓
+CHW Tensor
+    ↓
+ONNX Runtime session.Run()
+    ↓
+RGB Output Image
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1`. The helper selects the
-`.exe` automatically for a Ninja build. Use `--binary` for a different build location.
-The first run downloads the model and text encoder and exports ONNX. Git is needed
-if Ultralytics installs its CLIP dependency. Keep the same working directory to
-reuse downloaded checkpoints. Later runs with the same object list use the cache.
+The model halves the image values, producing an approximately half-brightness output.
 
-A lower threshold allows more guesses, including wrong ones:
+Output directories must already exist.
 
-```sh
-python perception/tools/run_cpp_pipeline.py /path/to/photo.jpg --prompts "chair,towel,hat" --confidence 0.10
+This demo verifies basic OpenCV and ONNX Runtime integration. It is not an object-detection demonstration.
+
+## 4. YOLOE-26n Model Preparation
+
+The project uses a pretrained `yoloe-26n-seg.pt` model from Ultralytics, configured with six SIGAIDA target classes.
+
+### Target Classes
+
+| Class ID | Class Name |
+| -------- | ---------- |
+| 0        | person     |
+| 1        | chair      |
+| 2        | table      |
+| 3        | door       |
+| 4        | towel      |
+| 5        | backpack   |
+
+### Completed Work
+
+1. Loaded the pretrained YOLOE-26n PyTorch checkpoint.
+2. Configured the six target classes using `model.set_classes()`.
+3. Saved the vocabulary embeddings in `sigaida_vocab.npz`.
+4. Exported the configured model to ONNX.
+5. Validated the ONNX graph and inspected its input/output specifications.
+
+### Exported Model Specifications
+
+| Property | Value |
+| -------- | ----- |
+| Model | YOLOE-26n-seg |
+| Ultralytics version | 8.4.189 |
+| ONNX opset | 18 |
+| Input name | `images` |
+| Input shape | `[1, 3, 640, 640]` |
+| Input precision | FP32 |
+| Batch size | 1 |
+| Dynamic dimensions | False |
+| End-to-end | True |
+| NMS export setting | False |
+| First output | `output0`: `[1, 300, 38]` |
+| Second output | `output1`: `[1, 32, 160, 160]` |
+
+The export uses the YOLO26 NMS-free prediction path and includes segmentation outputs.
+
+The ONNX graph passed structural validation. Actual inference results and output interpretation still need to be tested.
+
+### Reproducing the Model
+
+For complete instructions on Python environment setup, vocabulary configuration, ONNX export, and model inspection, see:
+
+**[YOLOE Model Preparation Guide](model-prep/README.md)**
+
+The exported ONNX file is located at:
+
+```text
+perception/models/yoloe-26n-seg.onnx
 ```
 
-Each run creates its own folder under `results/` with `annotated.jpg`,
-`detections.json` and `review.md`. The model cache is `results/.model-cache/`.
-Fill in the review after looking at the photo; a successful run may have no detections.
-Use English object names or short descriptions. OpenCV's drawn text does not support
-all Unicode characters, although JSON preserves the labels.
+If the model file is excluded from Git, it must be shared separately with teammates.
 
-### Export separately, then run C++ without Python
+## 5. Provisional C++ Detector
 
-```sh
-python perception/tools/export_yoloe.py --prompts "chair,towel,hat" --output perception/models/generated/objects.onnx
-./perception/build/detect_image perception/models/generated/objects.onnx /path/to/photo.jpg results/annotated.jpg --json results/detections.json --confidence 0.25
+The existing `detect_image` CLI uses the following interface:
+
+```text
+detect_image <model.onnx> <input-image> <output-image>
 ```
 
-Use `perception\build\detect_image.exe` on Windows. Once exported, the native run
-requires neither Python nor internet. The chosen descriptions are stored inside
-ONNX. To change them, export again. The helper uses the nano model at 640 pixels;
-the separate exporter also accepts `--model yoloe-26s-seg.pt` (not validated here)
-and `--image-size` (multiple of 32, from 32 to 2048).
+Currently, this implementation expects:
 
-### Exact supported model contract
+- One float32 input shaped `[1, 3, H, W]` with fixed positive height and width.
+- One float32 YOLOv8-style output shaped `[1, 4 + classes, candidates]`.
+- Bounding boxes in `cx, cy, width, height` format.
+- Class scores requiring confidence filtering and class-agnostic NMS.
 
-Use the provided exporter, pinned to Ultralytics 8.4.183. Arbitrary YOLOE exports
-are rejected. The exporter uses FP32, batch 1, fixed dimensions, opset 17,
-`simplify=False`, and **`nms=None`**. In this version `nms=False` switches the model
-to a different end-to-end layout and is incompatible with this parser.
+Its preprocessing currently:
 
-- Input `images`: `[1, 3, S, S]`, RGB float32 in `[0,1]`, aspect-preserving resize
-  with centered padding of 114. Default `S=640`.
-- Output `output0`: `[1, 4 + number_of_labels + 32, N]`. First four channels are
-  center-x, center-y, width and height in input pixels, followed by class scores
-  and 32 mask coefficients. `N=(S/8)^2+(S/16)^2+(S/32)^2` (8400 at 640).
-- Output `output1`: `[1, 32, S/4, S/4]` mask prototypes. Masks are not used here.
-- Embedded `sigaida_contract` metadata provides the version, label order and shape.
-  C++ checks these before inference, reads only the class channels, removes
-  same-class duplicate boxes, and maps boxes back to the original photo.
-- Defaults: confidence 0.25, class-aware IoU threshold 0.7, at most 300 detections.
-  JSON boxes are integer `[left, top, right, bottom]` original-image pixel bounds;
-  left/top round down and right/bottom round up. Scores are not calibrated probabilities.
+1. Resizes images without letterboxing.
+2. Converts BGR to RGB.
+3. Normalizes pixel values to `[0, 1]`.
+4. Converts the image into CHW tensor layout.
 
-### Legacy detector compatibility
+Class IDs are drawn because no class labels are supplied.
 
-Untagged models with one input and one output still use the team's provisional
-YOLOv8-style parser: float32 `[1,3,H,W]` input and `[1,4+classes,N]` output,
-plain resize, RGB normalization and class-agnostic NMS. Default confidence remains
-0.4 and IoU 0.45. Labels are numerical because that path has no label metadata.
-The included `darken_image.onnx` is an image-to-image smoke model, not a detector.
+### Important: YOLOE Integration Is Not Yet Complete
 
-## Tests and generated files
+The exported YOLOE-26n model does **not** use the output format expected by the current provisional detector.
 
-```sh
-ctest --test-dir perception/build --output-on-failure
-python -m unittest discover -s perception/prototype -p 'test_*.py' -v
+Its outputs are:
+
+```text
+output0: [1, 300, 38]
+output1: [1, 32, 160, 160]
 ```
 
-CTest covers grayscale/darkening, CLI errors, YOLOE resizing, box restoration,
-class-aware duplicate removal, separation of mask channels and malformed predictions.
-The real-model comparison is separate because it needs the downloaded weights:
+The current C++ detector must be adapted to handle the YOLOE output contract, including its NMS-free prediction format and optional segmentation processing.
 
-```sh
-python perception/tools/export_yoloe.py --prompts "person,microphone" --output perception/models/generated/person.onnx
-python perception/tests/verify_yoloe_integration.py --binary perception/build/detect_image --model perception/models/generated/person.onnx --image perception/assets/original.png --require-label person
+The input preprocessing and coordinate conversion must also be verified against the YOLOE model's requirements.
+
+**Do not assume that the existing `detect_image` implementation can directly process `yoloe-26n-seg.onnx`.**
+
+The included `darken_image.onnx` is a smoke-test model and does not meet the detector's output contract either.
+
+## 6. Tests and Generated Files
+
+CTest currently covers:
+
+- Grayscale pixel checks.
+- Darkening model output.
+- Expected CLI error paths.
+
+These tests verify parts of the C++ infrastructure but do not validate actual object detections.
+
+The smoke model can be regenerated with:
+
+```powershell
+python perception/tools/create_model.py
 ```
 
-This checks a real photo, two derived aspect/size variants and a blank image. It
-compares the native input with Python letterboxing (at most one uint8 level
-of rounding difference), then compares C++ against Python ONNX and PyTorch using
-identical input pixels (score tolerance 0.0001, box tolerance 1.01 pixels).
-`verify_yoloe_decode` must be built beside `detect_image` for its tensor fixture mode.
-Invalid CLI flags and unsupported model metadata are also checked.
+This requires the Python `onnx` package.
 
-See [validation details](prototype/VALIDATION.md) for observed results and the
-hat/towel failure. These checks establish software behavior, not overall accuracy.
+Build trees, `vcpkg_installed`, Python virtual environments, and generated output images are local artifacts.
 
-Build trees, packages, model weights, generated ONNX files and results stay local.
-The smoke model can be regenerated with `python perception/tools/create_model.py`.
-Format C++ files using `perception/.clang-format`.
+To format C++ files, use:
 
-Some existing vcpkg ONNX / ONNX Runtime combinations print duplicate
-schema-registration diagnostics during inference. On the tested Mac these messages
-also occur in the original smoke demo; the detector exits successfully and passes
-numerical checks. Do not ignore a nonzero exit code or a missing result file.
+```text
+perception/.clang-format
+```
 
-Sources: [official YOLOE documentation](https://docs.ultralytics.com/models/yoloe/),
-[Ultralytics licensing](https://www.ultralytics.com/license).
+Some vcpkg ONNX / ONNX Runtime combinations print duplicate schema-registration diagnostics during inference. When the process exits successfully and tests pass, those messages do not indicate failed inference.
+
+## 7. Current Development Status
+
+| Component | Status |
+| --------- | ------ |
+| C++ / CMake setup | Complete |
+| OpenCV integration demo | Complete |
+| ONNX Runtime smoke test | Complete |
+| YOLOE PyTorch preparation | Complete |
+| YOLOE ONNX export | Complete |
+| ONNX structural inspection | Complete |
+| Python ONNX inference validation | Pending |
+| C++ YOLOE inference integration | Pending |
+| Detection postprocessing | Pending |
+| End-to-end detection validation | Pending |
+
+The next development steps are to validate YOLOE inference with real images, establish reference detections, and integrate the verified model into the C++ perception pipeline.
