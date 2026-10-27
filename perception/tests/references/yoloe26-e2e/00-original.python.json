@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "backend": "python_onnxruntime_cpu",
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "model": "yoloe-26n-seg.onnx",
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_filename": "original.png",
+  "input_sha256": "b10f99132288c08cdb983997b67bd0d16fb1718499ed2179ebcc943b7f799804",
+  "created_utc": "2026-10-27T19:44:23.717821+00:00",
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "confidence_threshold": 0.25,
+  "nms_applied": false,
+  "image_width": 1351,
+  "image_height": 1008,
+  "geometry": {
+    "width": 1351,
+    "height": 1008,
+    "resized_width": 640,
+    "resized_height": 478,
+    "left": 0,
+    "top": 81
+  },
+  "box_format": "xyxy_original_image_pixels",
+  "detection_count": 1,
+  "detections": [
+    {
+      "class_id": 0,
+      "label": "person",
+      "confidence": 0.8619951009750366,
+      "box_xyxy": [
+        192.326904296875,
+        22.467510223388672,
+        1046.587646484375,
+        1006.16455078125
+      ]
+    }
+  ],
+  "inference_ms": 30.48066700284835,
+  "prototype_shape": [
+    1,
+    32,
+    160,
+    160
+  ],
+  "opencv_version": "4.14.0",
+  "onnxruntime_version": "1.31.0"
+}

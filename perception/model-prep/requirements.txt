@@ -1,0 +1,3 @@
+# Team preparation/export version, plus the direct inference tools.
+-r ../tools/requirements-inference.txt
+ultralytics==8.4.189

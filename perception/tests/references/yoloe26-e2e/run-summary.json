@@ -1,0 +1,86 @@
+{
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "provenance": "Generated locally by the team prepare_yoloe.py and export_yoloe.py from perception/main 31ab001 using Ultralytics 8.4.189",
+  "cases": [
+    {
+      "max_box_error_pixels": 0.7005615234375,
+      "max_score_error": 3.5762786865234375e-07,
+      "photo": "original.png",
+      "python_count": 1,
+      "cpp_count": 1,
+      "max_input_difference": 0.003921627998352051
+    },
+    {
+      "max_box_error_pixels": 0.550872802734375,
+      "max_score_error": 1.7881393432617188e-07,
+      "photo": "odd-resize.png",
+      "python_count": 1,
+      "cpp_count": 1,
+      "max_input_difference": 0.003921627998352051
+    },
+    {
+      "max_box_error_pixels": 0.84881591796875,
+      "max_score_error": 2.1457672119140625e-06,
+      "photo": "portrait-crop.png",
+      "python_count": 1,
+      "cpp_count": 1,
+      "max_input_difference": 0.003921627998352051
+    },
+    {
+      "max_box_error_pixels": 0.0,
+      "max_score_error": 0.0,
+      "photo": "blank.png",
+      "python_count": 0,
+      "cpp_count": 0,
+      "max_input_difference": 2.9802322387695312e-08
+    }
+  ],
+  "status": "passed",
+  "metadata_rejection_checks": "passed",
+  "model_preparation": {
+    "method": "Unmodified team prepare_yoloe.py, export_yoloe.py, inspect_onnx.py",
+    "scripts_commit": "31ab001",
+    "ultralytics_version": "8.4.189",
+    "python_version": "3.12.14",
+    "platform": "macOS Apple Silicon CPU",
+    "opset": 18,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "outputs": [
+      [
+        1,
+        300,
+        38
+      ],
+      [
+        1,
+        32,
+        160,
+        160
+      ]
+    ],
+    "classes": [
+      "person",
+      "chair",
+      "table",
+      "door",
+      "towel",
+      "backpack"
+    ]
+  },
+  "assets_sha256": {
+    "yoloe-26n-seg.pt": "1741c1f8da3cea47e2c01829c334a50dc0b9bbd05e685b90a3ce84fae32c8c1b",
+    "sigaida_vocab.npz": "4a36c8c9407d545cb77c2132d8afc2ec1dff05a253d820982785198580922656",
+    "yoloe-26n-seg.onnx": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+    "mobileclip2_b.ts": "35d7f213e4d75f38514e4656ad3cb91158bd33e3805d8ac349f23b186f66982f"
+  },
+  "limits": [
+    "One real source photo, two derived views, and a blank image; not a diverse accuracy benchmark.",
+    "Tight cross-runtime comparison uses identical pixels; OpenCV build differences are checked separately.",
+    "This validates the generated model fingerprint above, not byte identity with another computer\u2019s export."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "backend": "cpp_onnxruntime_cpu",
+  "box_format": "xyxy_original_image_pixels",
+  "confidence_threshold": 0.25,
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "detection_count": 1,
+  "detections": [
+    {
+      "box_xyxy": [
+        129,
+        15,
+        706,
+        680
+      ],
+      "class_id": 0,
+      "confidence": 0.8680531978607178,
+      "label": "person"
+    }
+  ],
+  "image_height": 681,
+  "image_width": 911,
+  "input_filename": "odd-resize.png",
+  "iou_threshold": null,
+  "model": "yoloe-26n-seg.onnx",
+  "nms_applied": false,
+  "onnxruntime_version": "1.23.2",
+  "pipeline_ms_excluding_model_load": 36.851958,
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "schema_version": 1,
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_sha256": "19b15c3a97acefd5af39a2cf8412fe829011187ef5b5c82cbb287cd3d0f32f8c"
+}

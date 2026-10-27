@@ -1,0 +1,27 @@
+{
+  "backend": "cpp_onnxruntime_cpu",
+  "box_format": "xyxy_original_image_pixels",
+  "confidence_threshold": 0.25,
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "detection_count": 0,
+  "detections": [],
+  "image_height": 321,
+  "image_width": 517,
+  "input_filename": "blank.png",
+  "iou_threshold": null,
+  "model": "yoloe-26n-seg.onnx",
+  "nms_applied": false,
+  "onnxruntime_version": "1.23.2",
+  "pipeline_ms_excluding_model_load": 35.155792,
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "schema_version": 1,
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_sha256": "14bd74d631bbc14728dd59e558c41823a04d2e3c60d5cd6a39b3847746fbb679"
+}

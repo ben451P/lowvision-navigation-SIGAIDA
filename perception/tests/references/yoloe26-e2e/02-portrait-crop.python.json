@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "backend": "python_onnxruntime_cpu",
+  "contract": "sigaida-yoloe26-e2e-seg-v1",
+  "model": "yoloe-26n-seg.onnx",
+  "model_sha256": "eb68bab12aac8b432cb0ab3e0183894fc682917f42bf24ab62f0342ec63598aa",
+  "input_filename": "portrait-crop.png",
+  "input_sha256": "c9f664d661e09c9f6ea41c2f9d65568479a9fe1e7bd3652aa3be56352b91f581",
+  "created_utc": "2026-10-27T19:44:24.122139+00:00",
+  "prompts": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack"
+  ],
+  "confidence_threshold": 0.25,
+  "nms_applied": false,
+  "image_width": 811,
+  "image_height": 1008,
+  "geometry": {
+    "width": 811,
+    "height": 1008,
+    "resized_width": 515,
+    "resized_height": 640,
+    "left": 62,
+    "top": 0
+  },
+  "box_format": "xyxy_original_image_pixels",
+  "detection_count": 1,
+  "detections": [
+    {
+      "class_id": 0,
+      "label": "person",
+      "confidence": 0.6439843773841858,
+      "box_xyxy": [
+        3.083339214324951,
+        30.69976234436035,
+        778.7669067382812,
+        1004.228759765625
+      ]
+    }
+  ],
+  "inference_ms": 19.653208000818267,
+  "prototype_shape": [
+    1,
+    32,
+    160,
+    160
+  ],
+  "opencv_version": "4.14.0",
+  "onnxruntime_version": "1.31.0"
+}
