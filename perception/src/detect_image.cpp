@@ -70,6 +70,8 @@ int main(int argc, char *argv[]) {
         Ort::SessionOptions options;
         Ort::Session session(environment, modelPath.c_str(), options);
         const auto contract = readYoloeContract(session);
+        if (contract && contract->endToEnd && requestedIou)
+            throw std::invalid_argument("This export is NMS-free; --iou does not apply");
         const float confidence = requestedConfidence.value_or(contract ? 0.25f : 0.4f);
         const float iou = requestedIou.value_or(contract ? 0.7f : 0.45f);
         std::vector<Detection> detections;
@@ -101,14 +103,18 @@ int main(int argc, char *argv[]) {
             {"input_filename", inputPath.filename().string()},
             {"prompts", labels},
             {"confidence_threshold", confidence},
-            {"iou_threshold", iou},
+            {"iou_threshold",
+             contract && contract->endToEnd ? nlohmann::json(nullptr) : nlohmann::json(iou)},
+            {"nms_applied", !(contract && contract->endToEnd)},
             {"image_width", image.cols},
             {"image_height", image.rows},
             {"box_format", "xyxy_original_image_pixels"},
             {"detection_count", detections.size()},
             {"pipeline_ms_excluding_model_load", elapsed},
             {"onnxruntime_version", Ort::GetVersionString()},
-            {"contract", contract ? "sigaida-yoloe26-raw-seg-v1" : "legacy_yolov8"},
+            {"contract", contract ? (contract->endToEnd ? "sigaida-yoloe26-e2e-seg-v1"
+                                                        : "sigaida-yoloe26-raw-seg-v1")
+                                  : "legacy_yolov8"},
             {"detections", nlohmann::json::array()}};
         std::cout << "Detections: " << detections.size() << '\n';
         for (const auto &d : detections) {

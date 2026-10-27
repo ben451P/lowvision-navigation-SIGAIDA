@@ -22,7 +22,9 @@ The project currently includes a working OpenCV + ONNX Runtime integration demo 
 
 A pretrained **YOLOE-26n segmentation model** has also been configured with SIGAIDA's target classes, exported to ONNX, and structurally validated.
 
-**Current status:** YOLOE model preparation and export are complete. Python ONNX Runtime inference testing and integration into the C++ detector are still pending.
+**Current status:** The team completed model preparation and export. Python reference inference and the C++ NMS-free reader are now implemented and tested with a locally reproduced export. Validation of the teammate’s separately shared ONNX file is pending.
+
+**Start here: [Parts 3 and 4 — inference, saved references and C++ comparison](model-prep/INFERENCE.md).**
 
 ## 1. Project Layout
 
@@ -35,7 +37,6 @@ perception/
 ├── assets/               # Sample images
 │
 ├── model-prep/           # YOLOE model preparation and export
-│   ├── model_config.py
 │   ├── prepare_yoloe.py
 │   ├── export_yoloe.py
 │   ├── inspect_onnx.py
@@ -62,7 +63,7 @@ Requirements:
 - Ninja
 - vcpkg
 
-The vcpkg manifest installs OpenCV with JPEG/PNG support and ONNX Runtime.
+The vcpkg manifest installs OpenCV with JPEG/PNG support, ONNX Runtime and nlohmann-json.
 
 Python is not required for the C++ build. It is used separately for model preparation and export.
 
@@ -182,48 +183,22 @@ perception/models/yoloe-26n-seg.onnx
 
 If the model file is excluded from Git, it must be shared separately with teammates.
 
-## 5. Provisional C++ Detector
+## 5. C++ Detector
 
-The existing `detect_image` CLI uses the following interface:
-
-```text
-detect_image <model.onnx> <input-image> <output-image>
-```
-
-Currently, this implementation expects:
-
-- One float32 input shaped `[1, 3, H, W]` with fixed positive height and width.
-- One float32 YOLOv8-style output shaped `[1, 4 + classes, candidates]`.
-- Bounding boxes in `cx, cy, width, height` format.
-- Class scores requiring confidence filtering and class-agnostic NMS.
-
-Its preprocessing currently:
-
-1. Resizes images without letterboxing.
-2. Converts BGR to RGB.
-3. Normalizes pixel values to `[0, 1]`.
-4. Converts the image into CHW tensor layout.
-
-Class IDs are drawn because no class labels are supplied.
-
-### Important: YOLOE Integration Is Not Yet Complete
-
-The exported YOLOE-26n model does **not** use the output format expected by the current provisional detector.
-
-Its outputs are:
+The `detect_image` CLI now supports the team's six-class NMS-free export:
 
 ```text
-output0: [1, 300, 38]
-output1: [1, 32, 160, 160]
+detect_image <model.onnx> <input-image> <output-image> [--confidence 0.25] [--json results.json]
 ```
 
-The current C++ detector must be adapted to handle the YOLOE output contract, including its NMS-free prediction format and optional segmentation processing.
+The reader verifies the model metadata and `[1,300,38]` output, then processes
+xyxy boxes, confidence and class IDs. It preserves aspect ratio with centered
+padding, restores original-image coordinates, and does not apply extra NMS.
+See [Parts 3 and 4](model-prep/INFERENCE.md) for complete run and validation commands.
 
-The input preprocessing and coordinate conversion must also be verified against the YOLOE model's requirements.
-
-**Do not assume that the existing `detect_image` implementation can directly process `yoloe-26n-seg.onnx`.**
-
-The included `darken_image.onnx` is a smoke-test model and does not meet the detector's output contract either.
+The original YOLOv8-style one-output detector and the earlier tagged raw YOLOE
+export remain available. Their settings differ; the [raw prototype guide](docs/RAW_PIPELINE.md)
+describes that separate path. The smoke model remains an image-to-image demo.
 
 ## 6. Tests and Generated Files
 
@@ -232,8 +207,9 @@ CTest currently covers:
 - Grayscale pixel checks.
 - Darkening model output.
 - Expected CLI error paths.
+- YOLOE letterboxing, coordinate restoration, class mapping, and both raw and NMS-free decoding.
 
-These tests verify parts of the C++ infrastructure but do not validate actual object detections.
+The separate real-model comparison saves Python and C++ detections for review. Current evidence uses a locally reproduced export; the shared teammate artifact still needs validation.
 
 The smoke model can be regenerated with:
 
@@ -263,9 +239,11 @@ Some vcpkg ONNX / ONNX Runtime combinations print duplicate schema-registration 
 | YOLOE PyTorch preparation | Complete |
 | YOLOE ONNX export | Complete |
 | ONNX structural inspection | Complete |
-| Python ONNX inference validation | Pending |
-| C++ YOLOE inference integration | Pending |
-| Detection postprocessing | Pending |
-| End-to-end detection validation | Pending |
+| Python reference runner | Implemented; shared artifact validation pending |
+| C++ YOLOE reader | Implemented; shared artifact validation pending |
+| NMS-free postprocessing | Unit tests passed |
+| End-to-end comparison | Locally reproduced export passed; shared artifact pending |
 
-The next development steps are to validate YOLOE inference with real images, establish reference detections, and integrate the verified model into the C++ perception pipeline.
+Obtain the teammate's exact ONNX file, run the commands in
+[Parts 3 and 4](model-prep/INFERENCE.md), and review results on representative
+person/chair/table/door/towel/backpack photos before declaring artifact validation complete.

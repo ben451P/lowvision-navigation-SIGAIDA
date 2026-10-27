@@ -7,7 +7,6 @@ This directory contains Python scripts for preparing, exporting, and inspecting 
 ```text
 perception/
 ├── model-prep/
-│   ├── model_config.py
 │   ├── prepare_yoloe.py
 │   ├── export_yoloe.py
 │   ├── inspect_onnx.py
@@ -33,7 +32,7 @@ The model is configured to recognize the following six classes:
 | 4        | towel      |
 | 5        | backpack   |
 
-The class vocabulary is defined in `model_config.py`.
+The class vocabulary is listed explicitly in `prepare_yoloe.py` and checked again in `export_yoloe.py`.
 
 **Important:** Class IDs depend on this exact ordering.
 
@@ -164,3 +163,8 @@ Model files such as `.pt`, `.onnx`, and TorchScript `.ts` files may be too large
 Preparation scripts should be committed to Git. Binary model artifacts should be shared through an agreed storage location or tracked through Git LFS if adopted by the team.
 
 Before using the model, confirm that the exported ONNX file and its class mapping correspond to the documented version.
+
+## 9. Parts 3 and 4
+
+See [Python references and C++ integration](INFERENCE.md). The implementation supports
+this NMS-free export; final validation still requires the separately shared ONNX file.

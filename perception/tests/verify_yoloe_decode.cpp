@@ -86,6 +86,35 @@ int main(int argc, char *argv[]) {
         values[5 * count + 2] = std::numeric_limits<float>::infinity();
         require(decodeYoloe(values, shape, contract, input).empty(),
                 "Nonfinite/invalid predictions were not discarded");
+        const YoloeContract endToEnd{
+            {64, 64},  {"person", "chair", "table", "door", "towel", "backpack"},
+            32,        "images",
+            "output0", true};
+        std::vector<float> rows(300 * 38, 0);
+        for (int r = 0; r < 3; ++r) {
+            rows[r * 38] = 16;
+            rows[r * 38 + 1] = 24;
+            rows[r * 38 + 2] = 48;
+            rows[r * 38 + 3] = 40;
+            rows[r * 38 + 4] = 0.9f;
+            rows[r * 38 + 5] = r == 2 ? 4 : 0;
+            rows[r * 38 + 6] = std::numeric_limits<float>::quiet_NaN();
+        }
+        const auto e2eBoxes = decodeYoloeEndToEnd(rows, {1, 300, 38}, endToEnd, input);
+        require(e2eBoxes.size() == 3, "NMS-free rows must not get duplicate suppression");
+        require(e2eBoxes[2].classId == 4, "NMS-free towel class ID incorrect");
+        require(e2eBoxes[0].box == cv::Rect(50, 25, 100, 50),
+                "NMS-free xyxy coordinates misread as center/size");
+        require(decodeYoloeEndToEnd(rows, {1, 300, 38}, endToEnd, input, 0.95f).empty(),
+                "NMS-free confidence filter failed");
+        requireFailure([&] { decodeYoloeEndToEnd(rows, {1, 38, 300}, endToEnd, input); });
+        requireFailure(
+            [&] { decodeYoloeEndToEnd(std::span(rows).first(6), {1, 300, 38}, endToEnd, input); });
+        rows[5] = 6;         // Out-of-range class.
+        rows[38 + 5] = 1.5f; // Fractional class ID must not be truncated.
+        rows[2 * 38 + 4] = std::numeric_limits<float>::infinity();
+        require(decodeYoloeEndToEnd(rows, {1, 300, 38}, endToEnd, input).empty(),
+                "NMS-free malformed rows were accepted");
         std::cout
             << "YOLOE geometry, mask-channel separation, NMS and invalid-input checks passed\n";
     } catch (const std::exception &error) {

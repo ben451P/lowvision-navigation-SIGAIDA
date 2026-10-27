@@ -63,7 +63,7 @@ prompt list. Do not change both together if you want to know which change helped
 
 ## C++ integration
 
-The [native pipeline](../README.md#run-the-description-driven-c-pipeline) now uses
+The [native pipeline](../docs/RAW_PIPELINE.md#run-the-description-driven-c-pipeline) now uses
 Python to prepare the requested categories, then runs image detection in C++ with
 ONNX Runtime. It saves the same kinds of outputs as this notebook. The helper
 exports once per object list and reuses the model for later photos.

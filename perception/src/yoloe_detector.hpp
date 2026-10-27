@@ -11,6 +11,7 @@ struct YoloeContract {
     int maskChannels;
     std::string inputName;
     std::string outputName;
+    bool endToEnd = false;
 };
 
 struct LetterboxInput {
@@ -22,8 +23,8 @@ struct LetterboxInput {
     int top;
 };
 
-// Only accepts the versioned contract written by tools/export_yoloe.py.
-// A missing marker returns nullopt, allowing the existing legacy detector path.
+// Accepts the earlier tagged raw export or the team's Ultralytics 8.4.189
+// NMS-free export, with its exact six-class metadata and tensor shapes.
 std::optional<YoloeContract> readYoloeContract(Ort::Session &session);
 LetterboxInput preprocessYoloe(const cv::Mat &image, cv::Size inputSize);
 
@@ -35,3 +36,10 @@ std::vector<Detection> decodeYoloe(std::span<const float> output, const std::vec
 std::vector<Detection> detectYoloe(Ort::Session &session, const cv::Mat &image,
                                    const YoloeContract &contract, float confidence = 0.25f,
                                    float iou = 0.7f);
+
+// End-to-end rows [1, 300, 38]: x1,y1,x2,y2,score,class_id,32 mask coefficients.
+// Confidence filtering only; do not apply NMS or interpret xyxy as center/size.
+std::vector<Detection> decodeYoloeEndToEnd(std::span<const float> output,
+                                           const std::vector<int64_t> &shape,
+                                           const YoloeContract &contract,
+                                           const LetterboxInput &input, float confidence = 0.25f);

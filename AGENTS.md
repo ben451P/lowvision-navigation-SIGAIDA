@@ -11,7 +11,8 @@
 - `perception/src/preprocess.*` converts a BGR image to resized RGB float32 CHW data for the current paths.
 - `perception/src/detector.*` wraps ONNX inference and currently parses a YOLOv8-style `[1, 4 + classes, candidates]` output with class-agnostic NMS. `detect_image.cpp` selects the legacy path or the tagged YOLOE path.
 - `perception/examples/opencv_demo.cpp` provides grayscale and 32x32 darkening integration demos. `perception/models/darken_image.onnx` is an image-to-image smoke model, not a detector.
-- `perception/src/yoloe_detector.*` handles the metadata-validated YOLOE raw segmentation export, letterboxing and class-aware NMS. `perception/tools/export_yoloe.py` creates that contract; `run_cpp_pipeline.py` caches exports and calls C++.
+- `perception/src/yoloe_detector.*` handles metadata-validated raw YOLOE and the team’s six-class 8.4.189 NMS-free export. Raw outputs use class-aware NMS; NMS-free rows are already xyxy and must not get extra NMS. `perception/tools/export_yoloe.py` creates that contract; `run_cpp_pipeline.py` caches exports and calls C++.
+- `perception/tools/onnx_reference.py` runs the team ONNX export directly and saves permanent reference artifacts. `tests/verify_e2e_integration.py` compares native results with those references. Do not claim teammate-artifact validation from a locally reproduced model.
 - `perception/tests/` and CTest verify demos, CLI errors and YOLOE postprocessing. `verify_yoloe_integration.py` separately compares real-model inference and requires downloaded/exported weights.
 - `perception/tools/create_model.py` optionally regenerates the darkening model; Python `onnx` is not required to build or run the C++ targets.
 - `perception/CMakeLists.txt`, `vcpkg.json`, and `README.md` define build dependencies and usage. Check the README against code when behavior matters.

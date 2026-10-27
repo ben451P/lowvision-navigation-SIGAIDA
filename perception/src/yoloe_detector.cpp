@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <regex>
 #include <stdexcept>
 
 namespace {
@@ -28,28 +29,53 @@ std::optional<YoloeContract> readYoloeContract(Ort::Session &session) {
     Ort::AllocatorWithDefaultOptions allocator;
     auto metadata = session.GetModelMetadata();
     auto value = metadata.LookupCustomMetadataMapAllocated("sigaida_contract", allocator);
-    if (!value)
-        return std::nullopt;
-    const auto data = nlohmann::json::parse(value.get());
-    if (data.at("version") != contractVersion || data.at("layout") != "BCN_xywh_scores_masks" ||
-        data.at("preprocess") != "letterbox_rgb_chw_float01" ||
-        data.at("ultralytics_version") != "8.4.183")
-        throw std::runtime_error(
-            "Unsupported YOLOE contract; re-export with tools/export_yoloe.py");
     YoloeContract contract;
-    contract.labels = data.at("labels").get<std::vector<std::string>>();
-    contract.maskChannels = data.at("mask_channels").get<int>();
-    const int size = data.at("image_size").get<int>();
-    contract.inputSize = cv::Size(size, size);
-    contract.inputName = data.at("input_name").get<std::string>();
-    contract.outputName = data.at("output_name").get<std::string>();
-    if (size < 32 || size > 2048 || size % 32 || contract.labels.empty() ||
-        contract.labels.size() > 512 || contract.maskChannels != 32 ||
-        contract.inputName != "images" || contract.outputName != "output0")
-        throw std::runtime_error("Invalid YOLOE contract values");
-    for (const auto &label : contract.labels)
-        if (label.empty())
-            throw std::runtime_error("Model contains an empty object label");
+    if (!value) {
+        const auto lookup = [&](const char *key) {
+            auto item = metadata.LookupCustomMetadataMapAllocated(key, allocator);
+            return item ? std::string(item.get()) : std::string{};
+        };
+        if (lookup("end2end") != "True")
+            return std::nullopt;
+        if (lookup("version") != "8.4.189" || lookup("task") != "segment")
+            throw std::runtime_error("Expected the team's Ultralytics 8.4.189 segmentation export");
+        contract = {{640, 640}, {"person", "chair", "table", "door", "towel", "backpack"},
+                    32,         "images",
+                    "output0",  true};
+        // Ultralytics stores names as a Python dict string. Match only the expected
+        // mapping; never evaluate arbitrary metadata or infer labels from tensor size.
+        std::string pattern = R"(^\s*\{\s*)";
+        for (size_t i = 0; i < contract.labels.size(); ++i) {
+            if (i)
+                pattern += R"(\s*,\s*)";
+            pattern += std::to_string(i) + R"(\s*:\s*['"])" + contract.labels[i] + R"(['"])";
+        }
+        pattern += R"(\s*\}\s*$)";
+        if (!std::regex_match(lookup("names"), std::regex(pattern)))
+            throw std::runtime_error("Model class metadata must be "
+                                     "person,chair,table,door,towel,backpack in that order");
+    } else {
+        const auto data = nlohmann::json::parse(value.get());
+        if (data.at("version") != contractVersion || data.at("layout") != "BCN_xywh_scores_masks" ||
+            data.at("preprocess") != "letterbox_rgb_chw_float01" ||
+            data.at("ultralytics_version") != "8.4.183")
+            throw std::runtime_error(
+                "Unsupported YOLOE contract; re-export with tools/export_yoloe.py");
+        contract.labels = data.at("labels").get<std::vector<std::string>>();
+        contract.maskChannels = data.at("mask_channels").get<int>();
+        const int size = data.at("image_size").get<int>();
+        contract.inputSize = cv::Size(size, size);
+        contract.inputName = data.at("input_name").get<std::string>();
+        contract.outputName = data.at("output_name").get<std::string>();
+        if (size < 32 || size > 2048 || size % 32 || contract.labels.empty() ||
+            contract.labels.size() > 512 || contract.maskChannels != 32 ||
+            contract.inputName != "images" || contract.outputName != "output0")
+            throw std::runtime_error("Invalid YOLOE contract values");
+        for (const auto &label : contract.labels)
+            if (label.empty())
+                throw std::runtime_error("Model contains an empty object label");
+    }
+    const int size = contract.inputSize.width;
     if (session.GetInputCount() != 1 || session.GetOutputCount() != 2)
         throw std::runtime_error("Expected one YOLOE image input and two segmentation outputs");
     const auto inputName = session.GetInputNameAllocated(0, allocator);
@@ -72,7 +98,8 @@ std::optional<YoloeContract> readYoloeContract(Ort::Session &session) {
     if (inputInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
         inputInfo.GetShape() != std::vector<int64_t>{1, 3, size, size} ||
         outputInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-        shape != std::vector<int64_t>{1, fields, candidates} ||
+        shape != (contract.endToEnd ? std::vector<int64_t>{1, 300, 38}
+                                    : std::vector<int64_t>{1, fields, candidates}) ||
         maskInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
         maskInfo.GetShape() != std::vector<int64_t>{1, 32, size / 4, size / 4})
         throw std::runtime_error("ONNX tensor shapes/types do not match the export contract");
@@ -178,6 +205,46 @@ std::vector<Detection> decodeYoloe(std::span<const float> output, const std::vec
     return detections;
 }
 
+std::vector<Detection> decodeYoloeEndToEnd(std::span<const float> output,
+                                           const std::vector<int64_t> &shape,
+                                           const YoloeContract &contract,
+                                           const LetterboxInput &input, float confidence) {
+    validateThresholds(confidence, 0.7f);
+    if (!contract.endToEnd || contract.labels.size() != 6 || contract.maskChannels != 32 ||
+        shape != std::vector<int64_t>{1, 300, 38} || output.size() != 300 * 38 ||
+        input.originalSize.width <= 0 || input.originalSize.height <= 0 ||
+        input.resizedSize.width <= 0 || input.resizedSize.height <= 0)
+        throw std::runtime_error("Invalid NMS-free YOLOE output shape or image geometry");
+    std::vector<Detection> detections;
+    const float scaleX = static_cast<float>(input.resizedSize.width) / input.originalSize.width;
+    const float scaleY = static_cast<float>(input.resizedSize.height) / input.originalSize.height;
+    for (size_t row = 0; row < 300; ++row) {
+        const auto values = output.subspan(row * 38, 6);
+        if (!std::all_of(values.begin(), values.end(), [](float v) { return std::isfinite(v); }))
+            continue;
+        const float score = values[4], classId = values[5];
+        if (score <= confidence || score > 1 || classId < 0 || classId >= 6 ||
+            std::floor(classId) != classId || values[2] <= values[0] || values[3] <= values[1])
+            continue;
+        const auto x = [&](float value) {
+            return std::clamp((value - input.left) / scaleX, 0.0f,
+                              static_cast<float>(input.originalSize.width));
+        };
+        const auto y = [&](float value) {
+            return std::clamp((value - input.top) / scaleY, 0.0f,
+                              static_cast<float>(input.originalSize.height));
+        };
+        const int left = static_cast<int>(std::floor(x(values[0])));
+        const int top = static_cast<int>(std::floor(y(values[1])));
+        const int right = static_cast<int>(std::ceil(x(values[2])));
+        const int bottom = static_cast<int>(std::ceil(y(values[3])));
+        if (right > left && bottom > top)
+            detections.push_back({cv::Rect(left, top, right - left, bottom - top), score,
+                                  static_cast<int>(classId)});
+    }
+    return detections;
+}
+
 std::vector<Detection> detectYoloe(Ort::Session &session, const cv::Mat &image,
                                    const YoloeContract &contract, float confidence, float iou) {
     validateThresholds(confidence, iou);
@@ -193,6 +260,9 @@ std::vector<Detection> detectYoloe(Ort::Session &session, const cv::Mat &image,
     auto info = values[0].GetTensorTypeAndShapeInfo();
     if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
         throw std::runtime_error("Expected float32 YOLOE predictions");
+    if (contract.endToEnd)
+        return decodeYoloeEndToEnd({values[0].GetTensorData<float>(), info.GetElementCount()},
+                                   info.GetShape(), contract, input, confidence);
     return decodeYoloe({values[0].GetTensorData<float>(), info.GetElementCount()}, info.GetShape(),
                        contract, input, confidence, iou);
 }
