@@ -1,65 +1,58 @@
+"""Export the configured vocabulary and record hashes of matching artifacts."""
+
+from importlib.metadata import version
+import json
 from pathlib import Path
-import ultralytics
-from ultralytics import YOLOE
 
-models_dir = Path(__file__).resolve().parent.parent / "models"
-
-checkpoint = models_dir / Path("yoloe-26n-seg.pt")
-vocab_file = models_dir / Path("sigaida_vocab.npz")
-
-# 1. Check that the local preparation files exist
-assert checkpoint.is_file(), f"Missing checkpoint: {checkpoint}"
-assert vocab_file.is_file(), f"Missing vocabulary: {vocab_file}"
-
-# 2. Load the pretrained PyTorch model
-model = YOLOE(str(checkpoint))
-
-# 3. Apply saved vocab embeddings
-model.load_prompt_embeddings(str(vocab_file))
-
-# 4. Verify that the embeddings use the correct class mapping.
-classes = [
-    "person",
-    "chair",
-    "table",
-    "door",
-    "towel",
-    "backpack",
-]
-
-assert len(model.names) == len(classes), "Unexpected class count"
-actual_classes = [model.names[i] for i in range(len(classes))]
-
-print("Ultralytics version:", ultralytics.__version__)
-print("Model task:", model.task)
-print("Loaded class mapping:", actual_classes)
-
-assert model.task == "segment", "Unexpected model task"
-assert actual_classes == classes, "Vocab mismatch!"
-
-# 5. Export the configured model to ONNX.
-export_settings = {
-    "format": "onnx",
-    "imgsz": 640,
-    "batch": 1,
-    "dynamic": False,
-    "nms": False,
-    "simplify": False,
-    "device": "cpu",
-}
-
-print("Export settings:", export_settings)
-
-exported_path = model.export(**export_settings)
-
-# 6. Check if an ONNX file was actually created.
-output = Path(exported_path)
-expected_output = models_dir / "yoloe-26n-seg.onnx"
-
-assert output.is_file(), "Exported ONNX file not found!"
-assert output.resolve() == expected_output.resolve(), (
-    f"ONNX exported to unexpected location: {output}"
+from model_config import (
+    CHECKPOINT_NAME, CLASSES, EXPORT_SETTINGS, ONNX_NAME, VOCAB_NAME,
+    check_ultralytics_version, models_parser, require_file, sha256_file, validate_classes,
 )
 
-print("Export successful:", output.resolve())
-print("Exported file size (MB):", round(output.stat().st_size / 1_000_000, 2))
+
+def write_manifest(output, checkpoint, vocab):
+    manifest = output.with_suffix(".manifest.json")
+    data = {
+        "classes": list(CLASSES),
+        "export_settings": EXPORT_SETTINGS,
+        "versions": {name: version(name) for name in (
+            "ultralytics", "onnx", "torch", "torchvision", "numpy", "onnxruntime",
+            "opencv-python", "clip",
+        )},
+        "artifacts": {path.name: sha256_file(path) for path in (output, checkpoint, vocab)},
+    }
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def main(argv=None):
+    args = models_parser(__doc__).parse_args(argv)
+    models_dir = args.models_dir.resolve()
+    checkpoint = require_file(models_dir / CHECKPOINT_NAME, "checkpoint")
+    vocab = require_file(models_dir / VOCAB_NAME, "vocabulary; run prepare_yoloe.py first")
+    check_ultralytics_version()
+    from ultralytics import YOLOE
+    import onnx
+    from inspect_onnx import validate_contract
+
+    model = YOLOE(str(checkpoint))
+    model.load_prompt_embeddings(str(vocab))
+    if model.task != "segment":
+        raise ValueError(f"Expected segmentation checkpoint, found {model.task}")
+    validate_classes(model.names)
+    print("Loaded class mapping:", model.names)
+    print("Export settings:", EXPORT_SETTINGS)
+    output = Path(model.export(**EXPORT_SETTINGS)).resolve()
+    require_file(output, "exported ONNX model")
+    if output != models_dir / ONNX_NAME:
+        raise RuntimeError(f"ONNX exported to unexpected location: {output}")
+    graph = onnx.load(str(output))
+    onnx.checker.check_model(graph)
+    validate_contract(graph)
+    manifest = write_manifest(output, checkpoint, vocab)
+    print("Export successful:", output)
+    print("Artifact manifest:", manifest)
+
+
+if __name__ == "__main__":
+    main()

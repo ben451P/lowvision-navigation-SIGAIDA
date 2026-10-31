@@ -1,39 +1,36 @@
+"""Generate the shared SIGAIDA vocabulary without exporting the model."""
+
 import os
 from pathlib import Path
 
-import ultralytics
-from ultralytics import YOLOE
+from model_config import (
+    CHECKPOINT_NAME, CLASSES, VOCAB_NAME, check_ultralytics_version,
+    models_parser, require_file, validate_classes,
+)
 
-# 1. Load the pretrained model
-models_dir = Path(__file__).resolve().parent.parent / "models"
 
-model_path = models_dir / Path("yoloe-26n-seg.pt")
+def main(argv=None):
+    args = models_parser(__doc__).parse_args(argv)
+    models_dir = args.models_dir.resolve()
+    checkpoint = require_file(models_dir / CHECKPOINT_NAME, "checkpoint")
+    check_ultralytics_version()
+    from ultralytics import YOLOE
 
-model = YOLOE(str(model_path))
+    model = YOLOE(str(checkpoint))
+    if model.task != "segment":
+        raise ValueError(f"Expected segmentation checkpoint, found {model.task}")
+    original_dir = Path.cwd()
+    try:
+        # The text encoder may download/cache assets relative to the working directory.
+        os.chdir(models_dir)
+        model.set_classes(list(CLASSES))
+    finally:
+        os.chdir(original_dir)
+    validate_classes(model.names)
+    model.save_prompt_embeddings(str(models_dir / VOCAB_NAME))
+    print("Saved vocabulary:", models_dir / VOCAB_NAME)
+    print("Class mapping:", model.names)
 
-# 2. Choose the object classes
-classes = [
-    "person",
-    "chair",
-    "table",
-    "door",
-    "towel",
-    "backpack",
-]
 
-# 3. Configure the model's vocabulary
-original_dir = Path.cwd()
-
-try:
-    os.chdir(models_dir)
-    model.set_classes(classes)
-finally:
-    os.chdir(original_dir)
-
-# 4. Display the configuration
-print("Ultralytics version:", ultralytics.__version__)
-print("Checkpoint: yoloe-26n-seg.pt")
-print("Class mapping:", model.names)  # Allows us to inspect the class ID-to-name mapping
-
-# 5. Save class embeddings for later export
-model.save_prompt_embeddings(str(models_dir / "sigaida_vocab.npz"))
+if __name__ == "__main__":
+    main()

@@ -1,166 +1,152 @@
-# YOLOE-26n Model Preparation
+# YOLOE-26n model preparation
 
-This directory contains Python scripts for preparing, exporting, and inspecting the YOLOE-26n segmentation model used by SIGAIDA's C++ perception pipeline.
+These developer tools prepare a fixed-vocabulary segmentation model for SIGAIDA.
+They do not change the provisional C++ detector.
 
-## 1. Directory Structure
+## Configuration and environment
 
-```text
-perception/
-├── model-prep/
-│   ├── model_config.py
-│   ├── prepare_yoloe.py
-│   ├── export_yoloe.py
-│   ├── inspect_onnx.py
-│   └── README.md
-│
-└── models/
-    ├── yoloe-26n-seg.pt
-    ├── yoloe-26n-seg.onnx
-    ├── sigaida_vocab.npz
-    └── mobileclip2_b.ts
-```
+`model_config.py` is the single source of truth for the ordered vocabulary,
+artifact names, Ultralytics version, and export settings. The 15 class IDs are:
 
-## 2. Target Classes
+0. person
+1. chair
+2. table
+3. door
+4. towel
+5. backpack
+6. stairs
+7. curb
+8. pole
+9. bicycle
+10. car
+11. crosswalk
+12. trash can
+13. traffic cone
+14. elevator
 
-The model is configured to recognize the following six classes:
+The first six IDs preserve the original mapping. Existing six-class embeddings
+and ONNX files must be regenerated; export and inspection deliberately reject
+them. Changing a label or its order also requires regeneration.
 
-| Class ID | Class Name |
-| -------- | ---------- |
-| 0        | person     |
-| 1        | chair      |
-| 2        | table      |
-| 3        | door       |
-| 4        | towel      |
-| 5        | backpack   |
-
-The class vocabulary is defined in `model_config.py`.
-
-**Important:** Class IDs depend on this exact ordering.
-
-## 3. Python Environment Setup
-
-Run the following commands in Windows PowerShell from `perception/model-prep/`.
-
-Create and activate a virtual environment:
+From `perception/model-prep/` in Windows PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-Install dependencies:
+The requirements pin the tested Windows CPU environment (Python 3.14), including
+Ultralytics 8.4.189, PyTorch, ONNX, ONNX Runtime, and a pinned CLIP tokenizer
+commit (installing it requires Git). This is not a complete
+transitive dependency lock or a promise of bit-identical exports. Scripts reject
+other Ultralytics versions because prediction/export behavior is version-specific.
 
-```powershell
-python -m pip install ultralytics==8.4.189 onnx
-```
+## Prepare, export, and inspect
 
-The model was prepared and exported using Ultralytics version `8.4.189`.
-
-## 4. Model Preparation
-
-Place the pretrained checkpoint `yoloe-26n-seg.pt` in `perception/models/`.
-
-Run:
+Place a trusted `yoloe-26n-seg.pt` checkpoint in `perception/models/`.
+Preparation also needs `mobileclip2_b.ts`; Ultralytics may download the encoder
+and its tokenizer dependency if they are unavailable. Model files execute
+third-party loading code, so use trusted sources.
 
 ```powershell
 python .\prepare_yoloe.py
-```
-
-This script:
-
-1. Loads the pretrained PyTorch checkpoint.
-2. Configures the target classes using `model.set_classes()`.
-3. Generates class embeddings using the MobileCLIP text encoder.
-4. Saves the vocabulary embeddings and class mapping to `sigaida_vocab.npz`.
-
-The text encoder `mobileclip2_b.ts` may be downloaded automatically if it is unavailable.
-
-If `sigaida_vocab.npz` already exists with the correct vocabulary, preparation does not need to be repeated before export.
-
-## 5. Export to ONNX
-
-Run:
-
-```powershell
 python .\export_yoloe.py
-```
-
-The script loads the pretrained checkpoint, restores the saved vocabulary embeddings, verifies the class mapping, and exports the configured model.
-
-### Export Settings
-
-| Setting             | Value              |
-| ------------------- | ------------------ |
-| Source checkpoint   | `yoloe-26n-seg.pt` |
-| Export format       | ONNX               |
-| Image size          | 640 × 640          |
-| Batch size          | 1                  |
-| Precision           | FP32               |
-| Dynamic dimensions  | False              |
-| NMS                 | False              |
-| Simplify            | False              |
-| Device              | CPU                |
-| Ultralytics version | 8.4.189            |
-
-The exported model is saved as `perception/models/yoloe-26n-seg.onnx`.
-
-`nms=False` selects the YOLO26 end-to-end NMS-free prediction path.
-
-## 6. Inspect the ONNX Model
-
-Run:
-
-```powershell
 python .\inspect_onnx.py
 ```
 
-This script validates the ONNX graph and prints its inputs, outputs, data types, opset, and metadata.
+Preparation saves `sigaida_vocab.npz`. Export restores those embeddings, checks
+the ordered labels and segmentation task, and uses these explicit settings:
 
-### Verified ONNX Model Specifications
+- ONNX opset 18, CPU, FP32 (`quantize=None`).
+- Input 640 x 640, batch 1, static dimensions.
+- `nms=False`: the YOLO26 end-to-end, NMS-free prediction path.
+- `simplify=False`.
 
-| Property            | Value               |
-| ------------------- | ------------------- |
-| ONNX IR version     | 8                   |
-| ONNX opset          | 18                  |
-| Input name          | `images`            |
-| Input shape         | `[1, 3, 640, 640]`  |
-| Input dtype         | FLOAT (FP32)        |
-| First output        | `output0`           |
-| First output shape  | `[1, 300, 38]`      |
-| Second output       | `output1`           |
-| Second output shape | `[1, 32, 160, 160]` |
-| Output dtypes       | FLOAT (FP32)        |
-| Model task          | Segmentation        |
-| End-to-end          | True                |
+Export writes `yoloe-26n-seg.onnx` and
+`yoloe-26n-seg.manifest.json`. The manifest records class order, settings,
+dependency versions, and SHA-256 hashes of the checkpoint, vocabulary, and ONNX.
+It identifies corresponding artifacts; it is not a publisher signature.
 
-The first output is expected to contain detection predictions, including bounding boxes, scores, class IDs, and segmentation mask coefficients.
+Inspection runs the ONNX graph checker and enforces the input/output signature,
+opset/IR, task, exporter version, class mapping, and static NMS-free metadata.
+It verifies the ONNX hash and the checkpoint/vocabulary hashes when those files
+are present. Ordinary deployment needs only ONNX and its manifest.
 
-The second output contains segmentation mask prototypes.
+Each command supports `--models-dir PATH` to use a separate artifact directory.
+The directory must contain the checkpoint, and preparation requires the encoder
+there if it must run offline. Commands overwrite their generated artifacts.
+Imports perform no model loading, downloads, inference, or export.
 
-These shapes have been confirmed through ONNX inspection. Prediction semantics and detection correctness still require runtime inference testing.
+## Tensor and image contract
 
-## 7. C++ Integration Notes
+The contract checked by `inspect_onnx.py` is:
 
-The exported ONNX model is intended for inference using ONNX Runtime in C++.
+- ONNX IR 8, default-domain opset 18.
+- Input `images`: FP32 `[1, 3, 640, 640]`.
+- Output `output0`: FP32 `[1, 300, 38]`.
+- Output `output1`: FP32 `[1, 32, 160, 160]`.
+- Segmentation task, end-to-end output, and the 15 configured labels.
 
-The C++ inference pipeline will need to:
+Preprocess an OpenCV BGR image as follows:
 
-1. Load `yoloe-26n-seg.onnx`.
-2. Preprocess camera images into tensors matching the input specification.
-3. Run ONNX Runtime inference.
-4. Interpret the output tensors.
-5. Convert predictions into structured SIGAIDA detections.
+1. Letterbox to 640 x 640 while preserving aspect ratio. Use scale
+   `r = min(640 / width, 640 / height)`, rounded resized dimensions, linear
+   interpolation, and centered constant padding with BGR value `(114,114,114)`.
+   Disable automatic stride-dependent rectangle sizing (`auto=False`).
+2. Convert BGR to RGB.
+3. Convert HWC to contiguous NCHW with batch 1, FP32, and divide by 255.
 
-Ordinary inference does not require the original PyTorch checkpoint, MobileCLIP text encoder, or saved vocabulary `.npz` file because the export contains the configured model.
+Each `output0` row contains
+`[x1, y1, x2, y2, confidence, class_id, 32 mask coefficients]`.
+Boxes use pixel coordinates in the padded 640 x 640 input; the class ID is an
+integer encoded as FP32. Confidence is the selected class score; do not multiply
+it by a separate objectness value. The last dimension 38 is six detection fields plus
+32 coefficients, and does not grow with the vocabulary size.
 
-The C++ implementation must preserve the six-class mapping documented above.
+Apply confidence filtering (the comparison command uses 0.25). Do not apply
+additional NMS to this NMS-free output. For original-image boxes, subtract the
+actual left/top padding, divide coordinates by `r`, and clip to image bounds.
+Ultralytics computes left/top with `round(half_padding - 0.1)`; use the same
+rounded resize and padding values for reversal, especially on odd dimensions.
 
-**Current validation status:** PyTorch preparation, ONNX export, and ONNX structural inspection have succeeded. Python ONNX Runtime inference and C++ integration are separate follow-up tasks.
+`output1` contains mask prototypes. Reconstruct masks from the corresponding
+coefficients and prototypes, crop to the detection box, and reverse letterbox
+padding/resizing consistently. Mask reconstruction and mask accuracy are not
+validated by these tools.
 
-## 8. Artifact Management
+## Inference comparison and regression checks
 
-Model files such as `.pt`, `.onnx`, and TorchScript `.ts` files may be too large for ordinary Git tracking.
+After preparation and export, run the supplied non-square image containing a
+person through PyTorch and ONNX Runtime:
 
-Preparation scripts should be committed to Git. Binary model artifacts should be shared through an agreed storage location or tracked through Git LFS if adopted by the team.
+```powershell
+python .\compare_inference.py ..\assets\original.png --expect-class person
+python -B -m unittest discover -s . -p test_model_prep.py -v
+```
 
-Before using the model, confirm that the exported ONNX file and its class mapping correspond to the documented version.
+The comparison sends the same letterboxed RGB tensor to both runtimes, selects
+the NMS-free PyTorch path, and checks all detections above confidence 0.25 for
+equal count/classes, boxes (0.05 pixel absolute tolerance plus 1e-4 relative),
+and scores (1e-4 absolute/relative tolerance). Empty reference detections fail.
+The reference uses the detection predictor so empty segmentation masks do not
+remove otherwise valid detections from only one side of the comparison.
+`--expect-class` optionally requires a known visible target. Both ONNX outputs
+must be finite. This tests export parity on one image, not general detection
+accuracy, all 15 classes, mask reconstruction, or C++ integration.
+
+Regression tests use temporary files and small synthetic ONNX graphs to check
+stale vocabularies, invalid contracts, replaced artifacts, import safety, and
+missing-file checks under optimized Python. They do not load the real checkpoint.
+
+## C++ integration and artifact management
+
+The current C++ detector expects one YOLOv8-style output and stretches images.
+It cannot consume this two-output NMS-free segmentation contract directly.
+Integration must implement matching preprocessing, output parsing, class labels,
+and box/mask coordinate reversal before detector validation is meaningful.
+
+Generated `.pt`, `.npz`, `.ts`, `.onnx`, and `.manifest.json` model artifacts
+are ignored by Git. Share matching binaries and the manifest through the team's
+artifact storage, or adopt Git LFS explicitly. Commit the scripts, requirements,
+tests, and documentation.

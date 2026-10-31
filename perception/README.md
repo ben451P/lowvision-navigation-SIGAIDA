@@ -126,61 +126,26 @@ This demo verifies basic OpenCV and ONNX Runtime integration. It is not an objec
 
 ## 4. YOLOE-26n Model Preparation
 
-The project uses a pretrained `yoloe-26n-seg.pt` model from Ultralytics, configured with six SIGAIDA target classes.
+The preparation tools use `yoloe-26n-seg.pt` with the 15 ordered SIGAIDA classes
+defined in [model_config.py](model-prep/model_config.py). The first six IDs retain
+the original mapping. Existing six-class model artifacts need regeneration
+before they satisfy the updated contract.
 
-### Target Classes
+The [model preparation guide](model-prep/README.md) covers the pinned Python
+environment, preparation/export commands, artifact hashes, strict ONNX
+inspection, preprocessing/output semantics, and PyTorch/ONNX inference comparison.
 
-| Class ID | Class Name |
-| -------- | ---------- |
-| 0        | person     |
-| 1        | chair      |
-| 2        | table      |
-| 3        | door       |
-| 4        | towel      |
-| 5        | backpack   |
+The export is FP32, batch 1, static 640 x 640, ONNX opset 18, and uses the
+YOLO26 NMS-free segmentation path (`nms=False`). Its tensor contract is:
 
-### Completed Work
+- `images`: `[1, 3, 640, 640]`.
+- `output0`: `[1, 300, 38]` (boxes, confidence, class ID, mask coefficients).
+- `output1`: `[1, 32, 160, 160]` (mask prototypes).
 
-1. Loaded the pretrained YOLOE-26n PyTorch checkpoint.
-2. Configured the six target classes using `model.set_classes()`.
-3. Saved the vocabulary embeddings in `sigaida_vocab.npz`.
-4. Exported the configured model to ONNX.
-5. Validated the ONNX graph and inspected its input/output specifications.
-
-### Exported Model Specifications
-
-| Property | Value |
-| -------- | ----- |
-| Model | YOLOE-26n-seg |
-| Ultralytics version | 8.4.189 |
-| ONNX opset | 18 |
-| Input name | `images` |
-| Input shape | `[1, 3, 640, 640]` |
-| Input precision | FP32 |
-| Batch size | 1 |
-| Dynamic dimensions | False |
-| End-to-end | True |
-| NMS export setting | False |
-| First output | `output0`: `[1, 300, 38]` |
-| Second output | `output1`: `[1, 32, 160, 160]` |
-
-The export uses the YOLO26 NMS-free prediction path and includes segmentation outputs.
-
-The ONNX graph passed structural validation. Actual inference results and output interpretation still need to be tested.
-
-### Reproducing the Model
-
-For complete instructions on Python environment setup, vocabulary configuration, ONNX export, and model inspection, see:
-
-**[YOLOE Model Preparation Guide](model-prep/README.md)**
-
-The exported ONNX file is located at:
-
-```text
-perception/models/yoloe-26n-seg.onnx
-```
-
-If the model file is excluded from Git, it must be shared separately with teammates.
+Generated files live under `perception/models/`. Share matching ONNX files and
+their `.manifest.json` files through the team's artifact storage. Structural
+validation and single-image runtime parity do not establish detector accuracy
+or completed C++ integration.
 
 ## 5. Provisional C++ Detector
 
