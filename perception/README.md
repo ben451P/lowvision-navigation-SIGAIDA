@@ -53,6 +53,36 @@ perception/
 
 Some model artifacts and generated files may be excluded from Git and must be obtained separately.
 
+### Source File Guide
+
+The five files in `src/` implement the provisional image-to-detections path:
+
+- [`preprocess.hpp`](src/preprocess.hpp) declares `preprocessRgbChw`, the shared
+  image preparation function used by the detector and the ONNX integration demo.
+- [`preprocess.cpp`](src/preprocess.cpp) checks the image format, stretches it to
+  the requested size, converts BGR to RGB, normalizes bytes to float32 `[0, 1]`,
+  and packs the pixels into an owning CHW buffer: all red pixels, then green,
+  then blue. It adds no letterbox padding or mean/std normalization.
+- [`detector.hpp`](src/detector.hpp) defines `Detection` and declares `detect`
+  and `drawDetections`. A detection contains a box in original-image pixels,
+  a confidence score, and a zero-based model class ID.
+- [`detector.cpp`](src/detector.cpp) wraps the input buffer in an ONNX tensor,
+  runs inference, validates the expected output layout, filters predictions,
+  restores box coordinates, and suppresses overlapping boxes. It also implements
+  drawing boxes and labels. Inline comments explain tensor indexing, memory
+  ownership, coordinate conversion, and non-maximum suppression (NMS).
+- [`detect_image.cpp`](src/detect_image.cpp) is the CLI entry point. It loads
+  the image and model, checks input dimensions, calls preprocessing and detection,
+  prints results, and saves an annotated image. Failures return a nonzero exit code.
+
+CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
+Both `detect_image` and `opencv_demo` link to that library, although the demo
+uses its preprocessing function rather than its detector parser.
+
+The intended end result is structured object detections for downstream SIGAIDA
+components. This code does not yet provide navigation instructions, distance
+estimation, or a camera capture loop.
+
 ## 2. Build
 
 Requirements:
@@ -120,6 +150,15 @@ RGB Output Image
 
 The model halves the image values, producing an approximately half-brightness output.
 
+The grayscale sample is only 3 x 2 pixels; zoom in to inspect it. The darkening
+demo always produces a 32 x 32 image, regardless of the input image size.
+Open the generated files from PowerShell with:
+
+```powershell
+Start-Process .\perception\build\grayscale.png
+Start-Process .\perception\build\darkened-original.png
+```
+
 Output directories must already exist.
 
 This demo verifies basic OpenCV and ONNX Runtime integration. It is not an object-detection demonstration.
@@ -171,6 +210,47 @@ Its preprocessing currently:
 
 Class IDs are drawn because no class labels are supplied.
 
+### How Predictions Become Detections
+
+1. The CLI reads the model's input height and width and prepares an RGB CHW buffer.
+2. `detect` wraps that buffer as `[1, 3, H, W]` and calls ONNX Runtime. The buffer
+   remains alive while the runtime uses it.
+3. The parser reads output as `[1, fields, candidates]`. Each field occupies a
+   contiguous block of `candidates` floats, so a value is indexed as
+   `field * candidateCount + candidate`.
+4. For each candidate, it selects the highest class score and discards scores
+   below `0.4` by default. Scores are used directly, without sigmoid or a separate
+   objectness multiplier. Box coordinates are expected in model-input pixels.
+5. It converts center-based boxes to top-left `x, y, width, height`, scales x and y
+   independently back to the original image, and clips boxes to the image bounds.
+   This reversal matches the current stretched resize; letterboxing would need
+   padding reversal as well.
+6. It sorts boxes by score and applies class-agnostic NMS. A weaker box is suppressed
+   if its intersection-over-union (IoU) with a kept box exceeds `0.45` by default.
+   Boxes from different classes can suppress one another.
+7. The surviving boxes, scores, and class IDs are returned as `Detection` values.
+
+### Run and Inspect a Compatible Detector
+
+After obtaining a model that satisfies the full contract above, run this from
+the repository root, replacing the model path with your actual file:
+
+```powershell
+.\perception\build\detect_image.exe `
+  "C:\path\to\compatible-detector.onnx" `
+  perception\assets\original.png `
+  perception\build\detections.png
+
+Start-Process .\perception\build\detections.png
+```
+
+The terminal prints the detection count and each prediction's class ID,
+confidence, and box as `[x,y,width,height]` in original-image pixels. The saved
+image has green boxes and labels such as `class 0 0.87`. A successful exit means
+the program completed; detection accuracy requires comparison with known
+expected objects and locations. Neither bundled ONNX model satisfies this
+provisional detector contract, as explained below.
+
 ### Important: YOLOE Integration Is Not Yet Complete
 
 The exported YOLOE-26n model does **not** use the output format expected by the current provisional detector.
@@ -192,13 +272,33 @@ The included `darken_image.onnx` is a smoke-test model and does not meet the det
 
 ## 6. Tests and Generated Files
 
-CTest currently covers:
+After configuring and building, run the tests from the repository root:
 
-- Grayscale pixel checks.
-- Darkening model output.
-- Expected CLI error paths.
+```powershell
+ctest --test-dir perception/build --output-on-failure
+```
 
-These tests verify parts of the C++ infrastructure but do not validate actual object detections.
+Use `ctest --test-dir perception/build -N` to list tests, or
+`ctest --test-dir perception/build --verbose` to see commands and program output.
+A successful full run reports seven tests passed and zero failed.
+
+The seven tests are defined in [`CMakeLists.txt`](CMakeLists.txt):
+
+- `opencv_convert` generates `perception/build/grayscale.png` from `sample.ppm`.
+- `opencv_verify_pixels` uses [`verify_grayscale.cpp`](tests/verify_grayscale.cpp)
+  to check that output is a 3 x 2 single-channel image with the expected luminances.
+- `opencv_onnx_darken` runs the smoke model and generates `perception/build/darkened.png`.
+- `opencv_verify_darken` uses [`verify_darken.cpp`](tests/verify_darken.cpp)
+  to check that output is 32 x 32, nonzero, and approximately half the resized
+  input's brightness, allowing for pixel rounding.
+- `opencv_missing_input`, `opencv_missing_arguments`, and `opencv_bad_output`
+  check expected `opencv_demo` failures. They pass when the process exits with
+  a failure status; they do not check the exact error text.
+
+CTest fixtures generate each image before its pixel verifier runs. These tests
+verify parts of the C++ infrastructure but do not exercise `detect_image` or
+validate actual object detections. Detector integration testing requires a known
+compatible model, input images, and expected detections.
 
 The smoke model can be regenerated with:
 
