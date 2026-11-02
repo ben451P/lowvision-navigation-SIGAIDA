@@ -4,9 +4,10 @@ C++20 object detection using OpenCV, ONNX Runtime, and the exported SIGAIDA
 YOLOE-26n model. The pipeline prepares an image, runs inference, and returns
 boxes, confidence scores, and class IDs. The CLI also saves an annotated image.
 
-Box detection is integrated and checked against Python inference. Segmentation
-masks, camera input, distance estimation, and navigation instructions remain
-future work. Broader accuracy evaluation across the 15 target classes is pending.
+Box detection is integrated and checked against Python inference. A separate
+webcam preview displays raw frames without loading a model. Live camera inference,
+segmentation masks, distance estimation, and navigation instructions remain future
+work. Broader accuracy evaluation across the 15 target classes is pending.
 
 Commands below run from the **repository root**. The Windows workflow has been
 tested; the Linux examples target x86-64 Ubuntu/Debian and have not been run in
@@ -139,10 +140,49 @@ Start-Process .\perception\build\detections.png
 xdg-open perception/build/detections.png
 ```
 
-## 5. Run tests
+## 5. Preview a webcam (no inference)
+
+The build includes OpenCV Video I/O and HighGUI. The manifest enables MSMF camera
+capture and Win32 windows on Windows; Linux uses V4L and GTK (not verified here).
+Reconfigure with the commands in section 2 after updating the manifest. vcpkg may
+need to rebuild OpenCV to add these features.
+
+Run from the repository root in a desktop session:
+
+```powershell
+.\perception\build\detect_camera.exe --preview
+# Optional: select another camera by its nonnegative integer index.
+.\perception\build\detect_camera.exe --preview 1
+```
+
+On Linux, use `./perception/build/detect_camera --preview [camera-index]`, omitting
+the bracketed argument to use camera 0. `--help` prints usage without opening a
+camera. No model or Python environment is needed for preview.
+
+The preview uses the camera's default resolution and displays the captured frame
+without resizing its pixels. The window can be resized. With the window focused,
+press **Esc**, **Q**, or close the window to exit. The camera is released on exit.
+An unavailable camera, failed capture, or empty frame reports an error and exits
+with a nonzero status; the prototype does not reconnect automatically.
+
+Manual smoke test:
+
+1. Run preview and confirm that moving objects update in the window.
+2. Quit with Q, rerun and quit with Esc, then rerun and close the window.
+3. Confirm each run can reopen the camera immediately after the previous exit.
+4. Try an unavailable index and confirm a useful error and nonzero exit status.
+
+If capture fails, check Windows camera access for desktop apps, close other apps
+using the camera, and try the correct camera index. Capture behavior, including
+unplug handling and blocking reads, depends on the camera driver and backend.
+The preview does not run detection, draw boxes, record video, or save images.
+
+## 6. Run tests
 
 The default `yoloe_contract` test checks preprocessing and box decoding without
-model files or Python. Run the same command in **PowerShell or Bash**:
+model files or Python. `camera_preview_cli` checks help and invalid arguments
+without opening a camera or a window. Physical-camera checks are manual, as above.
+Run the same command in **PowerShell or Bash**:
 
 ```text
 ctest --test-dir perception/build --output-on-failure
@@ -169,7 +209,7 @@ cmake --build perception/build
 ctest --test-dir perception/build --output-on-failure
 ```
 
-With the optional test enabled, expect two passing tests and zero failures.
+With the optional test enabled, expect three passing tests and zero failures.
 Disable it by configuring with `-DSIGAIDA_TEST_PYTHON=`. Passing these tests
 checks pipeline consistency on the supplied inputs, not general detector accuracy.
 

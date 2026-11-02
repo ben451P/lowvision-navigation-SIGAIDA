@@ -3,7 +3,15 @@
     {
       "name": "opencv4",
       "default-features": false,
-      "features": ["jpeg", "png"]
+      "features": [
+        "jpeg",
+        "png",
+        "highgui",
+        {"name": "win32ui", "platform": "windows & !uwp"},
+        {"name": "msmf", "platform": "windows & !uwp & !mingw"},
+        {"name": "gtk", "platform": "linux"},
+        {"name": "v4l", "platform": "linux"}
+      ]
     },
     "onnxruntime"
   ]

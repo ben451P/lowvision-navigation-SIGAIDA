@@ -25,7 +25,10 @@ The five files in `src/` implement the image-to-detections path:
 
 CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
 `detect_image` links to that library. This code does not yet provide navigation
-instructions, distance estimation, a camera loop, or segmentation masks.
+instructions, distance estimation, live camera inference, or segmentation masks.
+The separate `detect_camera.cpp` executable provides raw webcam preview using
+OpenCV Video I/O and HighGUI; it does not link to `perception_core` or load a model.
+See the main README for preview controls and manual camera checks.
 
 ### How Predictions Become Detections
 
