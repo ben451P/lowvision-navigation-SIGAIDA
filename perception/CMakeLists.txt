@@ -17,43 +17,4 @@ target_link_libraries(perception_core PUBLIC ${OpenCV_LIBS} onnxruntime::onnxrun
 add_executable(detect_image src/detect_image.cpp)
 target_link_libraries(detect_image PRIVATE perception_core)
 
-# Integration demo: grayscale OpenCV path or image-to-image ONNX smoke model.
-add_executable(opencv_demo examples/opencv_demo.cpp)
-target_link_libraries(opencv_demo PRIVATE perception_core)
-
 include(CTest)
-if(BUILD_TESTING)
-    add_executable(verify_grayscale tests/verify_grayscale.cpp)
-    target_include_directories(verify_grayscale PRIVATE ${OpenCV_INCLUDE_DIRS})
-    target_link_libraries(verify_grayscale PRIVATE ${OpenCV_LIBS})
-    add_executable(verify_darken tests/verify_darken.cpp)
-    target_include_directories(verify_darken PRIVATE ${OpenCV_INCLUDE_DIRS})
-    target_link_libraries(verify_darken PRIVATE ${OpenCV_LIBS})
-
-    add_test(NAME opencv_convert COMMAND opencv_demo
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/sample.ppm"
-        "${CMAKE_CURRENT_BINARY_DIR}/grayscale.png")
-    set_tests_properties(opencv_convert PROPERTIES FIXTURES_SETUP grayscale_image)
-    add_test(NAME opencv_verify_pixels COMMAND verify_grayscale
-        "${CMAKE_CURRENT_BINARY_DIR}/grayscale.png")
-    set_tests_properties(opencv_verify_pixels PROPERTIES FIXTURES_REQUIRED grayscale_image)
-    add_test(NAME opencv_onnx_darken COMMAND opencv_demo
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/sample.ppm"
-        "${CMAKE_CURRENT_BINARY_DIR}/darkened.png"
-        "${CMAKE_CURRENT_SOURCE_DIR}/models/darken_image.onnx")
-    set_tests_properties(opencv_onnx_darken PROPERTIES FIXTURES_SETUP darkened_image)
-    add_test(NAME opencv_verify_darken COMMAND verify_darken
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/sample.ppm"
-        "${CMAKE_CURRENT_BINARY_DIR}/darkened.png")
-    set_tests_properties(opencv_verify_darken PROPERTIES FIXTURES_REQUIRED darkened_image)
-    add_test(NAME opencv_missing_input COMMAND opencv_demo
-        "${CMAKE_CURRENT_BINARY_DIR}/does-not-exist.png"
-        "${CMAKE_CURRENT_BINARY_DIR}/unused.png")
-    set_tests_properties(opencv_missing_input PROPERTIES WILL_FAIL TRUE)
-    add_test(NAME opencv_missing_arguments COMMAND opencv_demo)
-    set_tests_properties(opencv_missing_arguments PROPERTIES WILL_FAIL TRUE)
-    add_test(NAME opencv_bad_output COMMAND opencv_demo
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/sample.ppm"
-        "${CMAKE_CURRENT_BINARY_DIR}/unsupported.invalid")
-    set_tests_properties(opencv_bad_output PROPERTIES WILL_FAIL TRUE)
-endif()

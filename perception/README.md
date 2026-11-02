@@ -18,7 +18,7 @@ Structured Object Detections
 Downstream SIGAIDA Components
 ```
 
-The project currently includes a working OpenCV + ONNX Runtime integration demo and a provisional object detector.
+The project currently includes a provisional C++ object detector built with OpenCV and ONNX Runtime.
 
 A pretrained **YOLOE-26n segmentation model** has also been configured with SIGAIDA's target classes, exported to ONNX, and structurally validated.
 
@@ -29,9 +29,6 @@ A pretrained **YOLOE-26n segmentation model** has also been configured with SIGA
 ```text
 perception/
 ├── src/                  # C++ preprocessing and provisional detector
-├── examples/             # OpenCV and ONNX Runtime demos
-├── tests/                # CTest tests
-├── tools/                # Utility scripts
 ├── assets/               # Sample images
 │
 ├── model-prep/           # YOLOE model preparation and export
@@ -42,7 +39,6 @@ perception/
 │   └── README.md
 │
 ├── models/               # Model artifacts
-│   ├── darken_image.onnx
 │   ├── yoloe-26n-seg.pt
 │   ├── yoloe-26n-seg.onnx
 │   ├── sigaida_vocab.npz
@@ -57,8 +53,8 @@ Some model artifacts and generated files may be excluded from Git and must be ob
 
 The five files in `src/` implement the provisional image-to-detections path:
 
-- [`preprocess.hpp`](src/preprocess.hpp) declares `preprocessRgbChw`, the shared
-  image preparation function used by the detector and the ONNX integration demo.
+- [`preprocess.hpp`](src/preprocess.hpp) declares `preprocessRgbChw`, the
+  image preparation function used by the detector.
 - [`preprocess.cpp`](src/preprocess.cpp) checks the image format, stretches it to
   the requested size, converts BGR to RGB, normalizes bytes to float32 `[0, 1]`,
   and packs the pixels into an owning CHW buffer: all red pixels, then green,
@@ -76,8 +72,7 @@ The five files in `src/` implement the provisional image-to-detections path:
   prints results, and saves an annotated image. Failures return a nonzero exit code.
 
 CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
-Both `detect_image` and `opencv_demo` link to that library, although the demo
-uses its preprocessing function rather than its detector parser.
+`detect_image` links to that library.
 
 The intended end result is structured object detections for downstream SIGAIDA
 components. This code does not yet provide navigation instructions, distance
@@ -98,7 +93,10 @@ Python is not required for the C++ build. It is used separately for model prepar
 
 Set the toolchain path to your local vcpkg installation.
 
-From the repository root in Windows PowerShell:
+On Windows, open a Visual Studio Developer PowerShell configured for x64
+(or an x64 Native Tools Command Prompt and start PowerShell in it). This sets
+up the compiler and Windows SDK for the `x64-windows` dependencies. From the
+repository root, run:
 
 ```powershell
 cmake -S perception -B perception/build -G Ninja `
@@ -112,58 +110,16 @@ cmake --build perception/build
 ctest --test-dir perception/build --output-on-failure
 ```
 
+Use the same x64 developer environment when rebuilding. If an earlier
+configuration selected a different compiler architecture or did not finish,
+add `--fresh` to the configure command to regenerate the CMake cache and build
+files. This resets the cached CMake options, so include the options above again.
+
 On macOS or Linux, use the same CMake source and build paths with shell continuation `\` and omit the Windows triplet unless needed.
 
 Previously tested with OpenCV 4.14.0 and ONNX Runtime 1.23.2.
 
-## 3. Run the Integration Demo
-
-The two-argument mode converts an image to grayscale:
-
-```powershell
-.\perception\build\opencv_demo.exe perception\assets\sample.ppm perception\build\grayscale.png
-```
-
-The three-argument mode runs the darkening ONNX model:
-
-```powershell
-.\perception\build\opencv_demo.exe perception\assets\original.png perception\build\darkened-original.png perception\models\darken_image.onnx
-```
-
-The image processing path is:
-
-```text
-cv::imread
-    ↓
-Resize to 32×32
-    ↓
-BGR → RGB
-    ↓
-Normalize to float32 [0, 1]
-    ↓
-CHW Tensor
-    ↓
-ONNX Runtime session.Run()
-    ↓
-RGB Output Image
-```
-
-The model halves the image values, producing an approximately half-brightness output.
-
-The grayscale sample is only 3 x 2 pixels; zoom in to inspect it. The darkening
-demo always produces a 32 x 32 image, regardless of the input image size.
-Open the generated files from PowerShell with:
-
-```powershell
-Start-Process .\perception\build\grayscale.png
-Start-Process .\perception\build\darkened-original.png
-```
-
-Output directories must already exist.
-
-This demo verifies basic OpenCV and ONNX Runtime integration. It is not an object-detection demonstration.
-
-## 4. YOLOE-26n Model Preparation
+## 3. YOLOE-26n Model Preparation
 
 The preparation tools use `yoloe-26n-seg.pt` with the 15 ordered SIGAIDA classes
 defined in [model_config.py](model-prep/model_config.py). The first six IDs retain
@@ -186,7 +142,7 @@ their `.manifest.json` files through the team's artifact storage. Structural
 validation and single-image runtime parity do not establish detector accuracy
 or completed C++ integration.
 
-## 5. Provisional C++ Detector
+## 4. Provisional C++ Detector
 
 The existing `detect_image` CLI uses the following interface:
 
@@ -248,7 +204,7 @@ The terminal prints the detection count and each prediction's class ID,
 confidence, and box as `[x,y,width,height]` in original-image pixels. The saved
 image has green boxes and labels such as `class 0 0.87`. A successful exit means
 the program completed; detection accuracy requires comparison with known
-expected objects and locations. Neither bundled ONNX model satisfies this
+expected objects and locations. The exported YOLOE model does not satisfy this
 provisional detector contract, as explained below.
 
 ### Important: YOLOE Integration Is Not Yet Complete
@@ -268,45 +224,20 @@ The input preprocessing and coordinate conversion must also be verified against 
 
 **Do not assume that the existing `detect_image` implementation can directly process `yoloe-26n-seg.onnx`.**
 
-The included `darken_image.onnx` is a smoke-test model and does not meet the detector's output contract either.
+## 5. Tests and Generated Files
 
-## 6. Tests and Generated Files
-
-After configuring and building, run the tests from the repository root:
+The grayscale and image-darkening integration demos and their seven tests have
+been removed. CTest remains enabled, but no C++ tests are currently registered.
+Running the following command reports `No tests were found`; this does not
+validate detector inference:
 
 ```powershell
 ctest --test-dir perception/build --output-on-failure
 ```
 
-Use `ctest --test-dir perception/build -N` to list tests, or
-`ctest --test-dir perception/build --verbose` to see commands and program output.
-A successful full run reports seven tests passed and zero failed.
-
-The seven tests are defined in [`CMakeLists.txt`](CMakeLists.txt):
-
-- `opencv_convert` generates `perception/build/grayscale.png` from `sample.ppm`.
-- `opencv_verify_pixels` uses [`verify_grayscale.cpp`](tests/verify_grayscale.cpp)
-  to check that output is a 3 x 2 single-channel image with the expected luminances.
-- `opencv_onnx_darken` runs the smoke model and generates `perception/build/darkened.png`.
-- `opencv_verify_darken` uses [`verify_darken.cpp`](tests/verify_darken.cpp)
-  to check that output is 32 x 32, nonzero, and approximately half the resized
-  input's brightness, allowing for pixel rounding.
-- `opencv_missing_input`, `opencv_missing_arguments`, and `opencv_bad_output`
-  check expected `opencv_demo` failures. They pass when the process exits with
-  a failure status; they do not check the exact error text.
-
-CTest fixtures generate each image before its pixel verifier runs. These tests
-verify parts of the C++ infrastructure but do not exercise `detect_image` or
-validate actual object detections. Detector integration testing requires a known
-compatible model, input images, and expected detections.
-
-The smoke model can be regenerated with:
-
-```powershell
-python perception/tools/create_model.py
-```
-
-This requires the Python `onnx` package.
+Detector integration testing requires a known compatible model, input images,
+and expected detections. The [model preparation guide](model-prep/README.md)
+covers the separate Python model validation workflow.
 
 Build trees, `vcpkg_installed`, Python virtual environments, and generated output images are local artifacts.
 
@@ -316,15 +247,13 @@ To format C++ files, use:
 perception/.clang-format
 ```
 
-Some vcpkg ONNX / ONNX Runtime combinations print duplicate schema-registration diagnostics during inference. When the process exits successfully and tests pass, those messages do not indicate failed inference.
+Some vcpkg ONNX / ONNX Runtime combinations print duplicate schema-registration diagnostics during inference. Check the process exit status and reported errors to assess whether inference completed; these diagnostics alone do not establish an inference failure.
 
-## 7. Current Development Status
+## 6. Current Development Status
 
 | Component | Status |
 | --------- | ------ |
 | C++ / CMake setup | Complete |
-| OpenCV integration demo | Complete |
-| ONNX Runtime smoke test | Complete |
 | YOLOE PyTorch preparation | Complete |
 | YOLOE ONNX export | Complete |
 | ONNX structural inspection | Complete |
