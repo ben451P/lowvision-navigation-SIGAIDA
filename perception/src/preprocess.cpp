@@ -1,29 +1,39 @@
 #include "preprocess.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <opencv2/imgproc.hpp>
-
 #include <stdexcept>
 
-std::vector<float> preprocessRgbChw(const cv::Mat &bgr, cv::Size size) {
-    // cv::imread(..., IMREAD_COLOR) supplies this three-channel, 8-bit BGR format.
-    if (bgr.empty() || bgr.type() != CV_8UC3 || size.width <= 0 || size.height <= 0)
-        throw std::invalid_argument("Expected a nonempty BGR image and positive input size");
+namespace {
+// Python round uses ties-to-even. std::round uses ties-away-from-zero.
+int roundEven(double value) {
+    const double lower = std::floor(value);
+    const double fraction = value - lower;
+    return static_cast<int>(
+        lower + (fraction > 0.5 || (fraction == 0.5 && static_cast<int>(lower) % 2 != 0)));
+}
+} // namespace
 
-    cv::Mat resized, rgb, normalized;
-    // Stretch to the requested size without padding; detector.cpp reverses this resize
-    // using separate horizontal and vertical scales when restoring box coordinates.
-    cv::resize(bgr, resized, size);
-    cv::cvtColor(resized, rgb, cv::COLOR_BGR2RGB);
-    // Convert 0..255 bytes into 0..1 floats, without mean/std normalization.
+PreparedImage preprocessRgbChw(const cv::Mat &bgr) {
+    if (bgr.empty() || bgr.type() != CV_8UC3)
+        throw std::invalid_argument("Expected a nonempty 8-bit BGR image");
+    const double scale = std::min(640.0 / bgr.cols, 640.0 / bgr.rows);
+    const cv::Size resizedSize(std::max(1, roundEven(bgr.cols * scale)),
+                               std::max(1, roundEven(bgr.rows * scale)));
+    const int left = (640 - resizedSize.width) / 2;
+    const int top = (640 - resizedSize.height) / 2;
+    cv::Mat resized, padded, rgb, normalized;
+    cv::resize(bgr, resized, resizedSize, 0, 0, cv::INTER_LINEAR);
+    cv::copyMakeBorder(resized, padded, top, 640 - resizedSize.height - top, left,
+                       640 - resizedSize.width - left, cv::BORDER_CONSTANT,
+                       cv::Scalar(114, 114, 114));
+    cv::cvtColor(padded, rgb, cv::COLOR_BGR2RGB);
     rgb.convertTo(normalized, CV_32FC3, 1.0 / 255.0);
-
-    const size_t pixels = static_cast<size_t>(size.width) * size.height;
-    std::vector<float> chw(3 * pixels);
-    // Each Mat is a view into one section of the vector, not a separate pixel buffer.
-    // split writes all R pixels, then all G pixels, then all B pixels directly into chw.
+    PreparedImage result{std::vector<float>(3 * 640 * 640), bgr.size(), scale, left, top};
     std::vector<cv::Mat> planes;
     for (int channel = 0; channel < 3; ++channel)
-        planes.emplace_back(size.height, size.width, CV_32F, chw.data() + channel * pixels);
+        planes.emplace_back(640, 640, CV_32F, result.pixels.data() + channel * 640 * 640);
     cv::split(normalized, planes);
-    return chw;
+    return result;
 }

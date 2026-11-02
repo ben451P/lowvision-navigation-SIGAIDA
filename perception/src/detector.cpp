@@ -1,151 +1,136 @@
 #include "detector.hpp"
 
-#include <opencv2/imgproc.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <numeric>
+#include <opencv2/imgproc.hpp>
 #include <stdexcept>
 
-// Run inference and turn raw model predictions into boxes in original-image coordinates.
-// This parser assumes YOLOv8-style output; the two-output YOLOE segmentation export
-// and the image-to-image darkening smoke model require different postprocessing.
-std::vector<Detection> detect(Ort::Session &session, std::vector<float> &inputData,
-                              cv::Size inputSize, cv::Size originalSize, float confidenceThreshold,
-                              float nmsThreshold) {
+namespace {
+void checkTensor(const Ort::Value &tensor, const std::vector<int64_t> &shape) {
+    if (!tensor.IsTensor())
+        throw std::runtime_error("Expected a YOLOE tensor output");
+    const auto info = tensor.GetTensorTypeAndShapeInfo();
+    if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || info.GetShape() != shape)
+        throw std::runtime_error("Unexpected YOLOE output shape or type");
+    const float *values = tensor.GetTensorData<float>();
+    for (size_t i = 0; i < info.GetElementCount(); ++i)
+        if (!std::isfinite(values[i]))
+            throw std::runtime_error("Non-finite YOLOE output");
+}
 
-    // Reject incompatible session counts and buffers before wrapping the input memory.
-    if (session.GetInputCount() != 1 || session.GetOutputCount() != 1)
-        throw std::runtime_error("Expected one detector input and one output");
-    if (inputSize.width <= 0 || inputSize.height <= 0 || originalSize.width <= 0 ||
-        originalSize.height <= 0 ||
-        inputData.size() != static_cast<size_t>(3) * inputSize.width * inputSize.height)
-        throw std::invalid_argument("Invalid detector image or input tensor size");
+void checkInput(const PreparedImage &input) {
+    if (input.pixels.size() != 3 * 640 * 640 || input.originalSize.width <= 0 ||
+        input.originalSize.height <= 0 || !std::isfinite(input.scale) || input.scale <= 0 ||
+        input.left < 0 || input.left >= 640 || input.top < 0 || input.top >= 640)
+        throw std::invalid_argument("Invalid YOLOE input buffer or letterbox transform");
+}
+} // namespace
 
-    // NCHW: one image, three RGB channels, then height and width.
-    // CreateTensor wraps inputData without copying it; keep the vector alive through Run().
-    const std::vector<int64_t> shape{1, 3, inputSize.height, inputSize.width};
-    Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    Ort::Value input = Ort::Value::CreateTensor<float>(memory, inputData.data(), inputData.size(),
-                                                       shape.data(), shape.size());
+const std::vector<std::string> &yoloeClassNames() {
+    static const std::vector<std::string> names{
+        "person", "chair",   "table", "door",      "towel",     "backpack",     "stairs",  "curb",
+        "pole",   "bicycle", "car",   "crosswalk", "trash can", "traffic cone", "elevator"};
+    return names;
+}
 
-    // Discover names rather than hard-coding export-specific names such as "images".
-    // The allocated name owners must outlive the raw pointers passed to Run().
+void validateYoloeModel(Ort::Session &session) {
+    if (session.GetInputCount() != 1 || session.GetOutputCount() != 2)
+        throw std::runtime_error("Expected one YOLOE input and two segmentation outputs");
     Ort::AllocatorWithDefaultOptions allocator;
-    auto inputName = session.GetInputNameAllocated(0, allocator);
-    auto outputName = session.GetOutputNameAllocated(0, allocator);
-    const char *inputNames[]{inputName.get()};
-    const char *outputNames[]{outputName.get()};
-    auto outputs = session.Run(Ort::RunOptions{nullptr}, inputNames, &input, 1, outputNames, 1);
-
-    // Expected layout: [batch=1, fields=4+class count, candidate count].
-    // Fields 0..3 hold cx, cy, width, height in model-input pixels; the remaining
-    // fields hold class scores. There is no separate objectness field here.
-    auto outputInfo = outputs[0].GetTensorTypeAndShapeInfo();
-    const auto outputShape = outputInfo.GetShape();
-    if (outputInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-        outputShape.size() != 3 || outputShape[0] != 1 || outputShape[1] <= 4 ||
-        outputShape[2] <= 0)
-        throw std::runtime_error("Expected float32 detector output [1, 4 + classes, candidates]");
-    const size_t fieldCount = static_cast<size_t>(outputShape[1]);
-    const size_t candidateCount = static_cast<size_t>(outputShape[2]);
-
-    // Check the buffer size before indexing; division avoids overflowing the product
-    // in the first comparison. candidateCount has already been checked as positive.
-    if (fieldCount > outputInfo.GetElementCount() / candidateCount ||
-        outputInfo.GetElementCount() != fieldCount * candidateCount)
-        throw std::runtime_error("Invalid detector output size");
-    // This pointer borrows tensor storage owned by outputs, which stays alive below.
-    const float *output = outputs[0].GetTensorData<float>();
-
-    // Preprocessing uses plain resize, so x and y have independent scales.
-    // Letterboxed inputs would also require reversing padding, which is not done here.
-    const float scaleX = static_cast<float>(originalSize.width) / inputSize.width;
-    const float scaleY = static_cast<float>(originalSize.height) / inputSize.height;
-    
-    // These parallel vectors use the same index for a box, its score, and its class.
-    std::vector<cv::Rect> boxes;
-    std::vector<float> scores;
-    std::vector<int> classes;
-    for (size_t candidate = 0; candidate < candidateCount; ++candidate) {
-        // Keep only the highest-scoring class for this candidate. Scores are used
-        // directly: this parser does not apply sigmoid or multiply by objectness.
-        int bestClass = 0;
-        float bestScore = 0.0f;
-        for (size_t field = 4; field < fieldCount; ++field) {
-            // Flattened [fields, candidates]: each field occupies candidateCount floats.
-            // For example, all cx values come first, followed by all cy values.
-            const float score = output[field * candidateCount + candidate];
-            if (score > bestScore) {
-                bestScore = score;
-                bestClass = static_cast<int>(field - 4);
-            }
-        }
-        if (!std::isfinite(bestScore) || bestScore < confidenceThreshold)
-            continue;
-
-        // Read the four geometry fields for the same candidate, skipping invalid boxes.
-        const float cx = output[candidate];
-        const float cy = output[candidateCount + candidate];
-        const float width = output[2 * candidateCount + candidate];
-        const float height = output[3 * candidateCount + candidate];
-        if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(width) ||
-            !std::isfinite(height) || width <= 0 || height <= 0)
-            continue;
-        // Convert center-based geometry to OpenCV's top-left x, y, width, height.
-        // Scale back to the source image; integer casts truncate fractional pixels.
-        const cv::Rect box(static_cast<int>((cx - width / 2) * scaleX),
-                           static_cast<int>((cy - height / 2) * scaleY),
-                           static_cast<int>(width * scaleX), static_cast<int>(height * scaleY));
-        // OpenCV's rectangle & operator computes intersection with the image bounds.
-        const cv::Rect clipped = box & cv::Rect(0, 0, originalSize.width, originalSize.height);
-        if (clipped.area() <= 0)
-            continue;
-        boxes.push_back(clipped);
-        scores.push_back(bestScore);
-        classes.push_back(bestClass);
+    const auto check = [&](bool isInput, size_t index, const char *name,
+                           const std::vector<int64_t> &shape) {
+        auto actualName = isInput ? session.GetInputNameAllocated(index, allocator)
+                                  : session.GetOutputNameAllocated(index, allocator);
+        auto type = isInput ? session.GetInputTypeInfo(index) : session.GetOutputTypeInfo(index);
+        const auto info = type.GetTensorTypeAndShapeInfo();
+        if (std::string(actualName.get()) != name ||
+            info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            info.GetShape() != shape)
+            throw std::runtime_error(std::string("Unexpected YOLOE tensor contract: ") + name);
+    };
+    check(true, 0, "images", {1, 3, 640, 640});
+    check(false, 0, "output0", {1, 300, 38});
+    check(false, 1, "output1", {1, 32, 160, 160});
+    const auto metadata = session.GetModelMetadata();
+    const auto requireMetadata = [&](const char *key, const std::string &expected) {
+        auto value = metadata.LookupCustomMetadataMapAllocated(key, allocator);
+        if (!value || value.get() != expected)
+            throw std::runtime_error(std::string("Unexpected YOLOE metadata: ") + key +
+                                     "; use the validated SIGAIDA export");
+    };
+    requireMetadata("task", "segment");
+    requireMetadata("version", "8.4.189");
+    requireMetadata("end2end", "True");
+    // The pinned exporter serializes names as a Python dictionary. Exact matching
+    // deliberately rejects stale/reordered vocabularies instead of mislabeling boxes.
+    std::string names = "{";
+    for (size_t i = 0; i < yoloeClassNames().size(); ++i) {
+        if (i)
+            names += ", ";
+        names += std::to_string(i) + ": '" + yoloeClassNames()[i] + "'";
     }
+    requireMetadata("names", names + "}");
+}
 
-    // Greedy, class-agnostic non-maximum suppression.
-    // Sort indices by descending score without rearranging the parallel vectors.
-    // Class IDs are deliberately not compared: different classes can suppress each other.
-    std::vector<size_t> order(boxes.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::sort(order.begin(), order.end(),
-              [&](size_t a, size_t b) { return scores[a] > scores[b]; });
-    std::vector<size_t> kept;
-    for (size_t candidate : order) {
-        bool suppressed = false;
-        for (size_t previous : kept) {
-            // IoU (intersection over union) measures overlap from 0 to 1.
-            // Suppress a candidate if it overlaps an already-kept stronger box too much.
-            const float intersection =
-                static_cast<float>((boxes[candidate] & boxes[previous]).area());
-            const float unionArea =
-                static_cast<float>(boxes[candidate].area() + boxes[previous].area()) - intersection;
-            if (unionArea > 0 && intersection / unionArea > nmsThreshold) {
-                suppressed = true;
-                break;
-            }
-        }
-        if (!suppressed)
-            kept.push_back(candidate);
-    }
-
-    // Package surviving predictions in descending score order for callers.
+std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
+                                             const Ort::Value &prototypes,
+                                             const PreparedImage &input,
+                                             float confidenceThreshold) {
+    checkInput(input);
+    if (!std::isfinite(confidenceThreshold) || confidenceThreshold < 0 || confidenceThreshold > 1)
+        throw std::invalid_argument("Confidence threshold must be in [0, 1]");
+    checkTensor(predictions, {1, 300, 38});
+    checkTensor(prototypes, {1, 32, 160, 160});
+    const float *rows = predictions.GetTensorData<float>();
     std::vector<Detection> detections;
-    for (size_t index : kept)
-        detections.push_back({boxes[index], scores[index], classes[index]});
+    for (size_t i = 0; i < 300; ++i) {
+        const float *row = rows + i * 38;
+        const float score = row[4];
+        if (score < 0 || score > 1)
+            throw std::runtime_error("YOLOE confidence is outside [0, 1]");
+        if (score <= confidenceThreshold)
+            continue;
+        if (row[5] != std::floor(row[5]) || row[5] < 0 || row[5] >= yoloeClassNames().size())
+            throw std::runtime_error("Invalid YOLOE class ID");
+        const auto restore = [&](float coordinate, int padding, int extent) {
+            return static_cast<float>(
+                std::clamp((static_cast<double>(coordinate) - padding) / input.scale, 0.0,
+                           static_cast<double>(extent)));
+        };
+        const float x1 = restore(row[0], input.left, input.originalSize.width);
+        const float y1 = restore(row[1], input.top, input.originalSize.height);
+        const float x2 = restore(row[2], input.left, input.originalSize.width);
+        const float y2 = restore(row[3], input.top, input.originalSize.height);
+        if (x2 <= x1 || y2 <= y1)
+            continue;
+        detections.push_back({{x1, y1, x2 - x1, y2 - y1}, score, static_cast<int>(row[5])});
+    }
     return detections;
+}
+
+std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
+                              float confidenceThreshold) {
+    checkInput(input);
+    const std::vector<int64_t> shape{1, 3, 640, 640};
+    auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    // Tensor wraps input storage, which remains alive throughout the synchronous call.
+    auto tensor =
+        Ort::Value::CreateTensor(memory, input.pixels.data(), input.pixels.size() * sizeof(float),
+                                 shape.data(), shape.size(), ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
+    const char *inputNames[]{"images"};
+    const char *outputNames[]{"output0", "output1"};
+    auto outputs = session.Run(Ort::RunOptions{nullptr}, inputNames, &tensor, 1, outputNames, 2);
+    return decodeYoloeDetections(outputs[0], outputs[1], input, confidenceThreshold);
 }
 
 // Draw boxes and labels onto an image.
 void drawDetections(cv::Mat &image, const std::vector<Detection> &detections,
                     const std::vector<std::string> &classNames) {
     for (const auto &detection : detections) {
+        const cv::Rect box = detection.box;
         // Drawing modifies the caller's image. OpenCV colors are BGR, so this is green.
-        cv::rectangle(image, detection.box, cv::Scalar(0, 255, 0), 2);
+        cv::rectangle(image, box, cv::Scalar(0, 255, 0), 2);
         // Labels must use the same class ordering as the model; fall back to numeric IDs.
         const std::string name =
             detection.classId >= 0 && static_cast<size_t>(detection.classId) < classNames.size()
@@ -157,12 +142,12 @@ void drawDetections(cv::Mat &image, const std::vector<Detection> &detections,
         const cv::Size textSize =
             cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.5, 1, &baseline);
         // Reserve space above the text baseline so its background starts at or below y=0.
-        const int y = std::max(detection.box.y, textSize.height + 4);
-        cv::rectangle(image,
-                      cv::Rect(detection.box.x, y - textSize.height - 4, textSize.width + 4,
-                               textSize.height + 4),
-                      cv::Scalar(0, 255, 0), cv::FILLED);
-        cv::putText(image, label, cv::Point(detection.box.x + 2, y - 3), cv::FONT_HERSHEY_SIMPLEX,
-                    0.5, cv::Scalar(0, 0, 0), 1);
+        const int y = std::max(box.y, textSize.height + 4);
+        cv::rectangle(
+            image,
+            cv::Rect(box.x, y - textSize.height - 4, textSize.width + 4, textSize.height + 4),
+            cv::Scalar(0, 255, 0), cv::FILLED);
+        cv::putText(image, label, cv::Point(box.x + 2, y - 3), cv::FONT_HERSHEY_SIMPLEX, 0.5,
+                    cv::Scalar(0, 0, 0), 1);
     }
 }

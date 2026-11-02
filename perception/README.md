@@ -1,102 +1,69 @@
-# Low-vision C++ Perception
+# SIGAIDA perception
 
-This C++20 project uses OpenCV and ONNX Runtime to develop the perception pipeline for SIGAIDA's blind-navigation system.
+C++20 object detection using OpenCV, ONNX Runtime, and the exported SIGAIDA
+YOLOE-26n model. The pipeline prepares an image, runs inference, and returns
+boxes, confidence scores, and class IDs. The CLI also saves an annotated image.
 
-The intended pipeline is:
+Box detection is integrated and checked against Python inference. Segmentation
+masks, camera input, distance estimation, and navigation instructions remain
+future work. Broader accuracy evaluation across the 15 target classes is pending.
 
-```text
-Image / Camera
-    ↓
-Preprocessing (OpenCV)
-    ↓
-ONNX Runtime Inference
-    ↓
-Postprocessing
-    ↓
-Structured Object Detections
-    ↓
-Downstream SIGAIDA Components
+Commands below run from the **repository root**. The Windows workflow has been
+tested; the Linux examples target x86-64 Ubuntu/Debian and have not been run in
+this project. Bash examples refer to Linux, including a Linux environment in WSL.
+
+## 1. Prerequisites
+
+You need a C++20 compiler, CMake 3.20+, Ninja, and vcpkg. Git is assumed available.
+CMake uses the repository's vcpkg manifest to install OpenCV and ONNX Runtime;
+the first configuration downloads and builds dependencies. Python is needed only
+for model preparation/validation and the optional inference comparison.
+
+### Windows (PowerShell)
+
+Install [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/)
+or use an existing Visual Studio installation. Select **Desktop development
+with C++**, including MSVC x64/x86 tools, a Windows SDK, and **C++ CMake tools
+for Windows**. Open **x64 Native Tools Command Prompt for Visual Studio**, then
+enter `powershell`, or use a Developer PowerShell configured for x64.
+
+Check `Get-Command cl`, `cmake --version`, and `ninja --version`. If needed,
+install [CMake](https://cmake.org/download/) and
+[Ninja](https://github.com/ninja-build/ninja/releases) and add them to `PATH`.
+If vcpkg is not installed:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME/Developer" | Out-Null
+git clone https://github.com/microsoft/vcpkg.git "$HOME/Developer/vcpkg"
+& "$HOME/Developer/vcpkg/bootstrap-vcpkg.bat"
 ```
 
-The project currently includes a provisional C++ object detector built with OpenCV and ONNX Runtime.
+### Linux (Bash)
 
-A pretrained **YOLOE-26n segmentation model** has also been configured with SIGAIDA's target classes, exported to ONNX, and structurally validated.
+Install a C++20-capable GCC or Clang and build tools. For Ubuntu/Debian:
 
-**Current status:** YOLOE model preparation and export are complete. Python ONNX Runtime inference testing and integration into the C++ detector are still pending.
-
-## 1. Project Layout
-
-```text
-perception/
-├── src/                  # C++ preprocessing and provisional detector
-├── assets/               # Sample images
-│
-├── model-prep/           # YOLOE model preparation and export
-│   ├── model_config.py
-│   ├── prepare_yoloe.py
-│   ├── export_yoloe.py
-│   ├── inspect_onnx.py
-│   └── README.md
-│
-├── models/               # Model artifacts
-│   ├── yoloe-26n-seg.pt
-│   ├── yoloe-26n-seg.onnx
-│   ├── sigaida_vocab.npz
-│   └── mobileclip2_b.ts
-│
-└── CMakeLists.txt
+```bash
+sudo apt update
+sudo apt install build-essential cmake ninja-build curl zip unzip tar pkg-config \
+  autoconf automake libtool
 ```
 
-Some model artifacts and generated files may be excluded from Git and must be obtained separately.
+Check `c++ --version`, `cmake --version`, and `ninja --version`. Upgrade tools
+if your distribution supplies versions too old for C++20 or CMake 3.20.
+If vcpkg is not installed:
 
-### Source File Guide
+```bash
+mkdir -p "$HOME/Developer"
+git clone https://github.com/microsoft/vcpkg.git "$HOME/Developer/vcpkg"
+"$HOME/Developer/vcpkg/bootstrap-vcpkg.sh"
+```
 
-The five files in `src/` implement the provisional image-to-detections path:
+See the [official vcpkg guide](https://learn.microsoft.com/en-us/vcpkg/get_started/get-started)
+for setup details. If you already use vcpkg elsewhere, substitute its path below.
 
-- [`preprocess.hpp`](src/preprocess.hpp) declares `preprocessRgbChw`, the
-  image preparation function used by the detector.
-- [`preprocess.cpp`](src/preprocess.cpp) checks the image format, stretches it to
-  the requested size, converts BGR to RGB, normalizes bytes to float32 `[0, 1]`,
-  and packs the pixels into an owning CHW buffer: all red pixels, then green,
-  then blue. It adds no letterbox padding or mean/std normalization.
-- [`detector.hpp`](src/detector.hpp) defines `Detection` and declares `detect`
-  and `drawDetections`. A detection contains a box in original-image pixels,
-  a confidence score, and a zero-based model class ID.
-- [`detector.cpp`](src/detector.cpp) wraps the input buffer in an ONNX tensor,
-  runs inference, validates the expected output layout, filters predictions,
-  restores box coordinates, and suppresses overlapping boxes. It also implements
-  drawing boxes and labels. Inline comments explain tensor indexing, memory
-  ownership, coordinate conversion, and non-maximum suppression (NMS).
-- [`detect_image.cpp`](src/detect_image.cpp) is the CLI entry point. It loads
-  the image and model, checks input dimensions, calls preprocessing and detection,
-  prints results, and saves an annotated image. Failures return a nonzero exit code.
+## 2. Configure and build
 
-CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
-`detect_image` links to that library.
-
-The intended end result is structured object detections for downstream SIGAIDA
-components. This code does not yet provide navigation instructions, distance
-estimation, or a camera capture loop.
-
-## 2. Build
-
-Requirements:
-
-- C++20 compiler
-- CMake 3.20+
-- Ninja
-- vcpkg
-
-The vcpkg manifest installs OpenCV with JPEG/PNG support and ONNX Runtime.
-
-Python is not required for the C++ build. It is used separately for model preparation and export.
-
-Set the toolchain path to your local vcpkg installation.
-
-On Windows, open a Visual Studio Developer PowerShell configured for x64
-(or an x64 Native Tools Command Prompt and start PowerShell in it). This sets
-up the compiler and Windows SDK for the `x64-windows` dependencies. From the
-repository root, run:
+### Windows (PowerShell, x64 developer environment)
 
 ```powershell
 cmake -S perception -B perception/build -G Ninja `
@@ -104,162 +71,109 @@ cmake -S perception -B perception/build -G Ninja `
   -DCMAKE_TOOLCHAIN_FILE="$HOME/Developer/vcpkg/scripts/buildsystems/vcpkg.cmake" `
   -DVCPKG_INSTALLED_DIR="$PWD/perception/vcpkg_installed" `
   -DVCPKG_TARGET_TRIPLET=x64-windows
-
 cmake --build perception/build
-
-ctest --test-dir perception/build --output-on-failure
 ```
 
-Use the same x64 developer environment when rebuilding. If an earlier
-configuration selected a different compiler architecture or did not finish,
-add `--fresh` to the configure command to regenerate the CMake cache and build
-files. This resets the cached CMake options, so include the options above again.
+### Linux (Bash, x86-64)
 
-On macOS or Linux, use the same CMake source and build paths with shell continuation `\` and omit the Windows triplet unless needed.
-
-Previously tested with OpenCV 4.14.0 and ONNX Runtime 1.23.2.
-
-## 3. YOLOE-26n Model Preparation
-
-The preparation tools use `yoloe-26n-seg.pt` with the 15 ordered SIGAIDA classes
-defined in [model_config.py](model-prep/model_config.py). The first six IDs retain
-the original mapping. Existing six-class model artifacts need regeneration
-before they satisfy the updated contract.
-
-The [model preparation guide](model-prep/README.md) covers the pinned Python
-environment, preparation/export commands, artifact hashes, strict ONNX
-inspection, preprocessing/output semantics, and PyTorch/ONNX inference comparison.
-
-The export is FP32, batch 1, static 640 x 640, ONNX opset 18, and uses the
-YOLO26 NMS-free segmentation path (`nms=False`). Its tensor contract is:
-
-- `images`: `[1, 3, 640, 640]`.
-- `output0`: `[1, 300, 38]` (boxes, confidence, class ID, mask coefficients).
-- `output1`: `[1, 32, 160, 160]` (mask prototypes).
-
-Generated files live under `perception/models/`. Share matching ONNX files and
-their `.manifest.json` files through the team's artifact storage. Structural
-validation and single-image runtime parity do not establish detector accuracy
-or completed C++ integration.
-
-## 4. Provisional C++ Detector
-
-The existing `detect_image` CLI uses the following interface:
-
-```text
-detect_image <model.onnx> <input-image> <output-image>
+```bash
+cmake -S perception -B perception/build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$HOME/Developer/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+  -DVCPKG_INSTALLED_DIR="$PWD/perception/vcpkg_installed" \
+  -DVCPKG_TARGET_TRIPLET=x64-linux
+cmake --build perception/build
 ```
 
-Currently, this implementation expects:
+Configure on first setup or when changing toolchains. Rebuild after editing C++
+code; rerunning an existing executable needs no rebuild. To reset a failed or
+incorrect compiler configuration, add `--fresh` (CMake 3.24+) to the full configure
+command. Use separate checkouts/build directories for Windows and Linux.
 
-- One float32 input shaped `[1, 3, H, W]` with fixed positive height and width.
-- One float32 YOLOv8-style output shaped `[1, 4 + classes, candidates]`.
-- Bounding boxes in `cx, cy, width, height` format.
-- Class scores requiring confidence filtering and class-agnostic NMS.
+## 3. Obtain and validate the model
 
-Its preprocessing currently:
+Place the matching `yoloe-26n-seg.onnx` and `yoloe-26n-seg.manifest.json` in
+`perception/models/`. Obtain them from your team's artifact storage or follow
+the [model preparation guide](model-prep/README.md) to export them. These files
+are ignored by Git and are not downloaded by the C++ build. Use the current
+15-class export; older six-class artifacts are incompatible.
 
-1. Resizes images without letterboxing.
-2. Converts BGR to RGB.
-3. Normalizes pixel values to `[0, 1]`.
-4. Converts the image into CHW tensor layout.
+After creating the Python environment from that guide, validate the model:
 
-Class IDs are drawn because no class labels are supplied.
+### Windows (PowerShell)
 
-### How Predictions Become Detections
+```powershell
+.\perception\model-prep\.venv\Scripts\python.exe perception/model-prep/inspect_onnx.py
+```
 
-1. The CLI reads the model's input height and width and prepares an RGB CHW buffer.
-2. `detect` wraps that buffer as `[1, 3, H, W]` and calls ONNX Runtime. The buffer
-   remains alive while the runtime uses it.
-3. The parser reads output as `[1, fields, candidates]`. Each field occupies a
-   contiguous block of `candidates` floats, so a value is indexed as
-   `field * candidateCount + candidate`.
-4. For each candidate, it selects the highest class score and discards scores
-   below `0.4` by default. Scores are used directly, without sigmoid or a separate
-   objectness multiplier. Box coordinates are expected in model-input pixels.
-5. It converts center-based boxes to top-left `x, y, width, height`, scales x and y
-   independently back to the original image, and clips boxes to the image bounds.
-   This reversal matches the current stretched resize; letterboxing would need
-   padding reversal as well.
-6. It sorts boxes by score and applies class-agnostic NMS. A weaker box is suppressed
-   if its intersection-over-union (IoU) with a kept box exceeds `0.45` by default.
-   Boxes from different classes can suppress one another.
-7. The surviving boxes, scores, and class IDs are returned as `Detection` values.
+### Linux (Bash)
 
-### Run and Inspect a Compatible Detector
+```bash
+./perception/model-prep/.venv/bin/python perception/model-prep/inspect_onnx.py
+```
 
-After obtaining a model that satisfies the full contract above, run this from
-the repository root, replacing the model path with your actual file:
+## 4. Run detection
+
+The CLI takes `<model.onnx> <input-image> <output-image>`. The output directory
+must exist. It prints class names/IDs, confidence, and `[x,y,width,height]` boxes
+in original-image pixels, and saves green boxes and labels on the image.
+
+### Windows (PowerShell)
 
 ```powershell
 .\perception\build\detect_image.exe `
-  "C:\path\to\compatible-detector.onnx" `
+  perception\models\yoloe-26n-seg.onnx `
   perception\assets\original.png `
   perception\build\detections.png
-
 Start-Process .\perception\build\detections.png
 ```
 
-The terminal prints the detection count and each prediction's class ID,
-confidence, and box as `[x,y,width,height]` in original-image pixels. The saved
-image has green boxes and labels such as `class 0 0.87`. A successful exit means
-the program completed; detection accuracy requires comparison with known
-expected objects and locations. The exported YOLOE model does not satisfy this
-provisional detector contract, as explained below.
+### Linux (Bash)
 
-### Important: YOLOE Integration Is Not Yet Complete
-
-The exported YOLOE-26n model does **not** use the output format expected by the current provisional detector.
-
-Its outputs are:
-
-```text
-output0: [1, 300, 38]
-output1: [1, 32, 160, 160]
+```bash
+./perception/build/detect_image \
+  perception/models/yoloe-26n-seg.onnx \
+  perception/assets/original.png \
+  perception/build/detections.png
+# Optional, in a desktop session:
+xdg-open perception/build/detections.png
 ```
 
-The current C++ detector must be adapted to handle the YOLOE output contract, including its NMS-free prediction format and optional segmentation processing.
+## 5. Run tests
 
-The input preprocessing and coordinate conversion must also be verified against the YOLOE model's requirements.
+The default `yoloe_contract` test checks preprocessing and box decoding without
+model files or Python. Run the same command in **PowerShell or Bash**:
 
-**Do not assume that the existing `detect_image` implementation can directly process `yoloe-26n-seg.onnx`.**
-
-## 5. Tests and Generated Files
-
-The grayscale and image-darkening integration demos and their seven tests have
-been removed. CTest remains enabled, but no C++ tests are currently registered.
-Running the following command reports `No tests were found`; this does not
-validate detector inference:
-
-```powershell
+```text
 ctest --test-dir perception/build --output-on-failure
 ```
 
-Detector integration testing requires a known compatible model, input images,
-and expected detections. The [model preparation guide](model-prep/README.md)
-covers the separate Python model validation workflow.
+For the optional real-model C++/Python comparison, first complete section 3 and
+install the model-prep Python dependencies. Enable it in the existing build:
 
-Build trees, `vcpkg_installed`, Python virtual environments, and generated output images are local artifacts.
+### Windows (PowerShell, x64 developer environment)
 
-To format C++ files, use:
-
-```text
-perception/.clang-format
+```powershell
+cmake -S perception -B perception/build `
+  -DSIGAIDA_TEST_PYTHON="$PWD/perception/model-prep/.venv/Scripts/python.exe"
+cmake --build perception/build
+ctest --test-dir perception/build --output-on-failure
 ```
 
-Some vcpkg ONNX / ONNX Runtime combinations print duplicate schema-registration diagnostics during inference. Check the process exit status and reported errors to assess whether inference completed; these diagnostics alone do not establish an inference failure.
+### Linux (Bash)
 
-## 6. Current Development Status
+```bash
+cmake -S perception -B perception/build \
+  -DSIGAIDA_TEST_PYTHON="$PWD/perception/model-prep/.venv/bin/python"
+cmake --build perception/build
+ctest --test-dir perception/build --output-on-failure
+```
 
-| Component | Status |
-| --------- | ------ |
-| C++ / CMake setup | Complete |
-| YOLOE PyTorch preparation | Complete |
-| YOLOE ONNX export | Complete |
-| ONNX structural inspection | Complete |
-| Python ONNX inference validation | Pending |
-| C++ YOLOE inference integration | Pending |
-| Detection postprocessing | Pending |
-| End-to-end detection validation | Pending |
+With the optional test enabled, expect two passing tests and zero failures.
+Disable it by configuring with `-DSIGAIDA_TEST_PYTHON=`. Passing these tests
+checks pipeline consistency on the supplied inputs, not general detector accuracy.
 
-The next development steps are to validate YOLOE inference with real images, establish reference detections, and integrate the verified model into the C++ perception pipeline.
+See the [C++ implementation and test details](docs/detector.md) for source-file
+roles, preprocessing, decoding, and test tolerances. See the
+[model preparation guide](model-prep/README.md) for export settings, labels,
+tensor contracts, and Python regression checks.

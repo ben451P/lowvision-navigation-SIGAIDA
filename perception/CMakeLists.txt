@@ -18,3 +18,17 @@ add_executable(detect_image src/detect_image.cpp)
 target_link_libraries(detect_image PRIVATE perception_core)
 
 include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_yoloe tests/test_yoloe.cpp)
+    target_link_libraries(test_yoloe PRIVATE perception_core)
+    add_test(NAME yoloe_contract COMMAND test_yoloe)
+    # Optional real-model parity test: requires the model-prep Python environment
+    # and the locally exported ONNX + manifest (neither is downloaded by CMake).
+    set(SIGAIDA_TEST_PYTHON "" CACHE FILEPATH "Python interpreter with model-prep dependencies")
+    if(SIGAIDA_TEST_PYTHON)
+        add_test(NAME yoloe_cpp_python_parity
+            COMMAND "${SIGAIDA_TEST_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_cpp.py"
+                --runner $<TARGET_FILE:test_yoloe> --cli $<TARGET_FILE:detect_image>)
+        set_tests_properties(yoloe_cpp_python_parity PROPERTIES TIMEOUT 180)
+    endif()
+endif()

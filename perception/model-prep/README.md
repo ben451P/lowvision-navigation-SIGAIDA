@@ -1,7 +1,7 @@
 # YOLOE-26n model preparation
 
 These developer tools prepare a fixed-vocabulary segmentation model for SIGAIDA.
-They do not change the provisional C++ detector.
+The C++ detector consumes the resulting fixed-contract export for box detection.
 
 ## Configuration and environment
 
@@ -28,13 +28,27 @@ The first six IDs preserve the original mapping. Existing six-class embeddings
 and ONNX files must be regenerated; export and inspection deliberately reject
 them. Changing a label or its order also requires regeneration.
 
-From `perception/model-prep/` in Windows PowerShell:
+Run commands in this guide from `perception/model-prep/`.
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+### Linux (Bash)
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Install Python 3.14 and its venv support first if unavailable. Linux installation
+and inference have not been verified here; wheel availability for the pinned
+packages depends on your platform. The commands keep the same pinned versions.
 
 The requirements pin the tested Windows CPU environment (Python 3.14), including
 Ultralytics 8.4.189, PyTorch, ONNX, ONNX Runtime, and a pinned CLIP tokenizer
@@ -49,10 +63,20 @@ Preparation also needs `mobileclip2_b.ts`; Ultralytics may download the encoder
 and its tokenizer dependency if they are unavailable. Model files execute
 third-party loading code, so use trusted sources.
 
+### Windows (PowerShell)
+
 ```powershell
 python .\prepare_yoloe.py
 python .\export_yoloe.py
 python .\inspect_onnx.py
+```
+
+### Linux (Bash)
+
+```bash
+python ./prepare_yoloe.py
+python ./export_yoloe.py
+python ./inspect_onnx.py
 ```
 
 Preparation saves `sigaida_vocab.npz`. Export restores those embeddings, checks
@@ -120,8 +144,17 @@ validated by these tools.
 After preparation and export, run the supplied non-square image containing a
 person through PyTorch and ONNX Runtime:
 
+### Windows (PowerShell)
+
 ```powershell
 python .\compare_inference.py ..\assets\original.png --expect-class person
+python -B -m unittest discover -s . -p test_model_prep.py -v
+```
+
+### Linux (Bash)
+
+```bash
+python ./compare_inference.py ../assets/original.png --expect-class person
 python -B -m unittest discover -s . -p test_model_prep.py -v
 ```
 
@@ -141,10 +174,12 @@ missing-file checks under optimized Python. They do not load the real checkpoint
 
 ## C++ integration and artifact management
 
-The current C++ detector expects one YOLOv8-style output and stretches images.
-It cannot consume this two-output NMS-free segmentation contract directly.
-Integration must implement matching preprocessing, output parsing, class labels,
-and box/mask coordinate reversal before detector validation is meaningful.
+The C++ detector now implements this letterbox preprocessing and two-output
+NMS-free contract for boxes. It checks the ordered vocabulary against its class
+labels and restores boxes to original-image coordinates. Mask reconstruction
+is not implemented. See the [C++ guide](../README.md) for CLI commands and the
+optional C++/Python parity test. Run `inspect_onnx.py` before deployment to verify
+artifact hashes; the C++ runtime checks shapes and metadata but not file hashes.
 
 Generated `.pt`, `.npz`, `.ts`, `.onnx`, and `.manifest.json` model artifacts
 are ignored by Git. Share matching binaries and the manifest through the team's

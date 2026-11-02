@@ -1,9 +1,16 @@
 #pragma once
 
 #include <opencv2/core.hpp>
-
 #include <vector>
 
-// Resize a BGR 8-bit image, convert to RGB floats in [0, 1], and pack as CHW.
-// Returns an owning buffer of 3 * width * height floats. No letterbox padding is added.
-std::vector<float> preprocessRgbChw(const cv::Mat &bgr, cv::Size size);
+struct PreparedImage {
+    std::vector<float> pixels; // Owning RGB float32 CHW buffer, normalized to [0, 1].
+    cv::Size originalSize;
+    double scale;
+    int left;
+    int top;
+};
+
+// Ultralytics LetterBox(auto=False): centered 114 padding, linear resize to 640x640.
+// Carries the actual scale/padding so detection boxes can be mapped back consistently.
+PreparedImage preprocessRgbChw(const cv::Mat &bgr);
