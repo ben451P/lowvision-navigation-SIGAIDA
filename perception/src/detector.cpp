@@ -1,6 +1,12 @@
+// Purpose: provide the shared YOLOE detection and drawing functions.
+// Validate the model, run ONNX inference, decode boxes into original-image pixels,
+// and draw class names/confidence. Segmentation masks are not reconstructed here.
+// detect_camera.cpp and detect_image.cpp call these functions for camera frames
+// and saved images. This file does not open a camera or manage display windows.
 #include "detector.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <opencv2/imgproc.hpp>
@@ -110,7 +116,7 @@ std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
 }
 
 std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
-                              float confidenceThreshold) {
+                              float confidenceThreshold, double *inferenceMs) {
     checkInput(input);
     const std::vector<int64_t> shape{1, 3, 640, 640};
     auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -120,7 +126,12 @@ std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
                                  shape.data(), shape.size(), ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
     const char *inputNames[]{"images"};
     const char *outputNames[]{"output0", "output1"};
+    const auto inferenceStart = std::chrono::steady_clock::now();
     auto outputs = session.Run(Ort::RunOptions{nullptr}, inputNames, &tensor, 1, outputNames, 2);
+    if (inferenceMs)
+        *inferenceMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                                 inferenceStart)
+                           .count();
     return decodeYoloeDetections(outputs[0], outputs[1], input, confidenceThreshold);
 }
 

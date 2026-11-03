@@ -25,9 +25,12 @@ The five files in `src/` implement the image-to-detections path:
 
 CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
 `detect_image` links to that library. This code does not yet provide navigation
-instructions, distance estimation, live camera inference, or segmentation masks.
+instructions, distance estimation, or segmentation masks.
 The separate `detect_camera.cpp` executable provides raw webcam preview using
-OpenCV Video I/O and HighGUI; it does not link to `perception_core` or load a model.
+OpenCV Video I/O and HighGUI. Its `--once` mode loads the detector and displays
+and reports detections from one captured frame. Its `--live` mode reuses one
+session to detect and draw on successive frames; preview mode does not load a model.
+Live mode reports average `session.Run()` duration and overall loop throughput.
 See the main README for preview controls and manual camera checks.
 
 ### How Predictions Become Detections
@@ -65,6 +68,11 @@ supplied image and landscape/portrait variants, requires a person detection on
 the supplied image, checks CLI image output, and rejects incompatible metadata.
 Temporary references and images are cleaned up. An enabled test fails if its
 model files or dependencies are missing.
+
+The parity test also checks that live mode rejects stale labels, a changed task,
+and a non-end-to-end export before camera capture starts. The README lists manual
+checks for webcam frames, exit controls, failures, and timing; these require a
+physical camera and are not covered by the automated tests.
 
 These checks establish consistency on the tested inputs. They do not establish
 accuracy across all 15 classes or segmentation quality. The separate PyTorch/ONNX

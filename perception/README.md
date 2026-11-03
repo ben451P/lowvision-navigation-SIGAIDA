@@ -5,8 +5,9 @@ YOLOE-26n model. The pipeline prepares an image, runs inference, and returns
 boxes, confidence scores, and class IDs. The CLI also saves an annotated image.
 
 Box detection is integrated and checked against Python inference. A separate
-webcam preview displays raw frames without loading a model. Live camera inference,
-segmentation masks, distance estimation, and navigation instructions remain future
+webcam preview displays raw frames without loading a model. Live camera detection
+uses the same detector for successive frames. Segmentation masks, distance estimation,
+and navigation instructions remain future
 work. Broader accuracy evaluation across the 15 target classes is pending.
 
 Commands below run from the **repository root**. The Windows workflow has been
@@ -115,6 +116,10 @@ After creating the Python environment from that guide, validate the model:
 
 ## 4. Run detection
 
+This section runs `detect_image` on a saved image for repeatable debugging and
+regression checks without a webcam. It prints detections and saves an annotated
+image. For live camera detection, go directly to section 5.
+
 The CLI takes `<model.onnx> <input-image> <output-image>`. The output directory
 must exist. It prints class names/IDs, confidence, and `[x,y,width,height]` boxes
 in original-image pixels, and saves green boxes and labels on the image.
@@ -140,12 +145,57 @@ Start-Process .\perception\build\detections.png
 xdg-open perception/build/detections.png
 ```
 
-## 5. Preview a webcam (no inference)
+## 5. Run the camera
 
 The build includes OpenCV Video I/O and HighGUI. The manifest enables MSMF camera
 capture and Win32 windows on Windows; Linux uses V4L and GTK (not verified here).
 Reconfigure with the commands in section 2 after updating the manifest. vcpkg may
 need to rebuild OpenCV to add these features.
+
+### Live camera detection
+
+Run continuous detection from the repository root in a desktop session:
+
+```powershell
+.\perception\build\detect_camera.exe --live perception\models\yoloe-26n-seg.onnx
+# Optional: camera 0, stop after 100 processed frames.
+.\perception\build\detect_camera.exe --live perception\models\yoloe-26n-seg.onnx 0 100
+```
+
+The model is loaded once, then each frame is captured, preprocessed, detected,
+and displayed with boxes and labels. Focus the window and press Esc or Q, or close
+the window, to stop. Capture failures stop the program with an error. The optional
+frame limit must be positive. A slow detector can make the display update slowly;
+no frame-rate target has been established.
+
+The terminal reports average ONNX inference time, loop throughput, and average
+capture, preprocessing, detector, and drawing/display/event times every 30 frames
+and on normal exit. Inference time covers `session.Run()` only; detector time also
+includes input tensor setup and output validation/decoding. Loop FPS
+includes capture, preprocessing, inference, decoding, drawing, display, and GUI
+event handling; it excludes model and camera startup but includes the first frame.
+These are averages since the loop started, not sensor-to-screen latency. Camera
+buffering can make frames older than the FPS suggests.
+
+Live-camera manual check (requires a webcam and a desktop session):
+
+1. Run the 100-frame command above. Move a visible target object and check that
+   its box and label update with the image; confirm the program stops at 100 frames.
+2. Run without a frame limit. Try Q, Esc, and the window close button in separate
+   runs, reopening the camera each time. Confirm the final timing summary appears.
+3. Let a run continue for several hundred frames. Watch for freezes, increasingly
+   stale images, or resource problems, and record the reported FPS and inference time.
+4. Run with an unavailable camera index and check for an error and nonzero exit.
+   If practical, disconnect a USB webcam during capture and check the outcome.
+   Some drivers can block on a read; immediate failure is not guaranteed.
+5. Record the computer, build type, camera, actual captured frame dimensions,
+   lighting, and visible target classes alongside the measurements. The optional
+   PNG from `--once` can be inspected for the captured dimensions.
+
+These manual checks show behavior on your device; they do not establish detection
+accuracy for all classes or suitability for navigation.
+
+### Raw camera preview (no inference)
 
 Run from the repository root in a desktop session:
 
@@ -177,11 +227,40 @@ using the camera, and try the correct camera index. Capture behavior, including
 unplug handling and blocking reads, depends on the camera driver and backend.
 The preview does not run detection, draw boxes, record video, or save images.
 
+### One-frame camera detection
+
+To run the existing detector on one captured frame, provide the validated model:
+
+```powershell
+.\perception\build\detect_camera.exe --once perception\models\yoloe-26n-seg.onnx
+# Optional camera index follows the model path:
+.\perception\build\detect_camera.exe --once perception\models\yoloe-26n-seg.onnx 1
+```
+
+The command validates and loads the model, captures one frame, and prints class
+names, IDs, confidence, and original-frame `[x,y,width,height]` boxes. Zero
+detections is valid. The annotated frame appears in a window; press Esc or Q, or
+close the window, to exit. The optional saved frame remains unannotated.
+On Linux, use the same arguments with `./perception/build/detect_camera`.
+
+To compare the same frame with the still-image CLI, optionally provide an output
+path after the camera index. The output directory must exist:
+
+```powershell
+.\perception\build\detect_camera.exe --once perception\models\yoloe-26n-seg.onnx 0 perception\build\camera-frame.png
+.\perception\build\detect_image.exe perception\models\yoloe-26n-seg.onnx perception\build\camera-frame.png perception\build\camera-detections.png
+```
+
+Both commands print detections for the same unannotated frame. The second also
+saves an annotated image. Use PNG to preserve the captured pixels for comparison.
+
 ## 6. Run tests
 
 The default `yoloe_contract` test checks preprocessing and box decoding without
 model files or Python. `camera_preview_cli` checks help and invalid arguments
-without opening a camera or a window. Physical-camera checks are manual, as above.
+without opening a camera or a window. The optional parity test also checks that
+live mode rejects incompatible model metadata before opening a camera.
+Physical-camera checks are manual, as above.
 Run the same command in **PowerShell or Bash**:
 
 ```text

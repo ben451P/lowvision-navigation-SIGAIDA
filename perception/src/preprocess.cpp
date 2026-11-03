@@ -1,3 +1,6 @@
+// Purpose: convert a BGR image into the model's 640x640 RGB float32 CHW input.
+// Preserve aspect ratio with letterboxing and retain scale/padding so detections
+// can be mapped back to the original image. Shared by image and camera inference.
 #include "preprocess.hpp"
 
 #include <algorithm>

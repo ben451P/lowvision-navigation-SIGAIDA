@@ -22,9 +22,10 @@ std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
                                              const PreparedImage &input,
                                              float confidenceThreshold = 0.25f);
 
+// Optionally report session.Run duration in milliseconds; decoding is not included.
 // Session must pass validateYoloeModel before inference. Input storage stays alive during Run.
 std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
-                              float confidenceThreshold = 0.25f);
+                              float confidenceThreshold = 0.25f, double *inferenceMs = nullptr);
 
 void drawDetections(cv::Mat &image, const std::vector<Detection> &detections,
                     const std::vector<std::string> &classNames = {});

@@ -1,3 +1,6 @@
+// Purpose: test preprocessing and detection decoding with model-independent inputs.
+// When given a model, image, and Python reference files, also check repeated
+// inference, timing, and C++/Python agreement using one ONNX Runtime session.
 #include "detector.hpp"
 
 #include <algorithm>
@@ -141,20 +144,26 @@ void integrationTest(char **argv) {
     const std::filesystem::path path(argv[1]);
     Ort::Session session(env, path.c_str(), options);
     validateYoloeModel(session);
-    const auto actual = detect(session, input);
     const auto expected = readFloats(argv[4]);
-    require(expected.size() == actual.size() * 6, "Detection count differs from Python");
-    for (size_t i = 0; i < actual.size(); ++i) {
-        const auto &d = actual[i];
-        const float *row = expected.data() + i * 6;
-        require(d.classId == static_cast<int>(row[5]), "Detection class differs from Python");
-        require(std::abs(d.confidence - row[4]) < 2e-4f, "Confidence differs from Python");
-        const float box[]{d.box.x, d.box.y, d.box.width, d.box.height};
-        for (int j = 0; j < 4; ++j)
-            require(std::abs(box[j] - row[j]) < 0.2f, "Box differs from Python by >0.2 pixels");
+    // Exercise repeated inference with fresh input buffers and the same model session.
+    for (int iteration = 0; iteration < 3; ++iteration) {
+        auto frameInput = preprocessRgbChw(image);
+        double inferenceMs = -1;
+        const auto actual = detect(session, frameInput, 0.25f, &inferenceMs);
+        require(std::isfinite(inferenceMs) && inferenceMs >= 0, "Invalid inference timing");
+        require(expected.size() == actual.size() * 6, "Detection count differs from Python");
+        for (size_t i = 0; i < actual.size(); ++i) {
+            const auto &d = actual[i];
+            const float *row = expected.data() + i * 6;
+            require(d.classId == static_cast<int>(row[5]), "Detection class differs from Python");
+            require(std::abs(d.confidence - row[4]) < 2e-4f, "Confidence differs from Python");
+            const float box[]{d.box.x, d.box.y, d.box.width, d.box.height};
+            for (int j = 0; j < 4; ++j)
+                require(std::abs(box[j] - row[j]) < 0.2f, "Box differs from Python by >0.2 pixels");
+        }
     }
-    std::cout << "C++/Python parity passed: " << actual.size() << " detections; max tensor error "
-              << maxError << '\n';
+    std::cout << "C++/Python parity passed: " << expected.size() / 6
+              << " detections; max tensor error " << maxError << '\n';
 }
 
 int main(int argc, char **argv) {

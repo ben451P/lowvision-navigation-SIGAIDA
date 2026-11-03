@@ -22,6 +22,7 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--runner", required=True, type=Path)
     parser.add_argument("--cli", required=True, type=Path)
+    parser.add_argument("--camera", required=True, type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "model-prep"))
@@ -94,6 +95,10 @@ def main():
                                     capture_output=True, text=True)
             if result.returncode == 0 or f"Unexpected YOLOE metadata: {key}" not in result.stderr:
                 raise ValueError(f"CLI did not reject invalid {key} metadata")
+            result = subprocess.run([str(args.camera), "--live", str(invalid)],
+                                    capture_output=True, text=True, timeout=30)
+            if result.returncode == 0 or f"Unexpected YOLOE metadata: {key}" not in result.stderr:
+                raise ValueError(f"Camera mode did not reject invalid {key} metadata before capture")
         print("CLI image output and incompatible-model rejection: PASSED")
 
 

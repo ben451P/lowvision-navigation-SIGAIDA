@@ -1,3 +1,6 @@
+// Purpose: run the detector on one saved image from the command line.
+// Print detections and save an annotated image. Useful for repeatable debugging
+// and regression checks without requiring a camera.
 #include "detector.hpp"
 #include "preprocess.hpp"
 
@@ -6,9 +9,6 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
-
-// Connects everything into a runnable program.
-// The entry point of the program detect_image.exe
 
 int main(int argc, char *argv[]) {
     // argv[0] is the executable; the three required arguments follow it.
