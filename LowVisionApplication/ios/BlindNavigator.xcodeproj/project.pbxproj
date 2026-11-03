@@ -1,0 +1,29 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+2D1BF069932B0EE2B1973528 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/BlindNavigatorApp.swift"; sourceTree = "<group>"; };
+80CB4F07DF4637F3AE4D6D32 = { isa = PBXBuildFile; fileRef = 2D1BF069932B0EE2B1973528; };
+7CA770F4287419A464D48C63 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/Feedback.swift"; sourceTree = "<group>"; };
+50FACF58241485B39A4DAD4E = { isa = PBXBuildFile; fileRef = 7CA770F4287419A464D48C63; };
+F717851F92537C847DB98D62 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/NavigatorModel.swift"; sourceTree = "<group>"; };
+6F4493B2570E593506B8AB58 = { isa = PBXBuildFile; fileRef = F717851F92537C847DB98D62; };
+18D6BD99D2F3E222FAADE326 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "BlindNavigator/Backend/NavigatorBackend.cpp"; sourceTree = "<group>"; };
+0300CD04435650B3B963A0E1 = { isa = PBXBuildFile; fileRef = 18D6BD99D2F3E222FAADE326; };
+D2B509E06ABF68C5DE678A3E = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "BlindNavigator/Backend/NavigatorBackend.hpp"; sourceTree = "<group>"; };
+2D1D56E8DF2690295B582A6A = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h"; sourceTree = "<group>"; };
+7D661CB9721BA1126A8EC4AC = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BlindNavigator/Bridge/NavigatorBridge.h"; sourceTree = "<group>"; };
+0BA9F14676C476EC06E5360E = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "BlindNavigator/Bridge/NavigatorBridge.mm"; sourceTree = "<group>"; };
+9E1926D5566E1EE39996618F = { isa = PBXBuildFile; fileRef = 0BA9F14676C476EC06E5360E; };
+38A007151ABE87CC01A5B6E9 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = BlindNavigator.app; sourceTree = BUILT_PRODUCTS_DIR; };
+64292B1C2B2E13EAD8788FC8 = { isa = PBXGroup; children = (2D1BF069932B0EE2B1973528,7CA770F4287419A464D48C63,F717851F92537C847DB98D62,18D6BD99D2F3E222FAADE326,D2B509E06ABF68C5DE678A3E,2D1D56E8DF2690295B582A6A,7D661CB9721BA1126A8EC4AC,0BA9F14676C476EC06E5360E,38A007151ABE87CC01A5B6E9); sourceTree = "<group>"; };
+BCE16DD0260827ECF338C787 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (80CB4F07DF4637F3AE4D6D32,50FACF58241485B39A4DAD4E,6F4493B2570E593506B8AB58,0300CD04435650B3B963A0E1,9E1926D5566E1EE39996618F); runOnlyForDeploymentPostprocessing = 0; };
+7561BFB015D8F536760CB671 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+7082CC0B6FC1282FCEABD07A = { isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos;IPHONEOS_DEPLOYMENT_TARGET = 17.0;SWIFT_VERSION = 5.0;CLANG_CXX_LANGUAGE_STANDARD = "c++20";CLANG_ENABLE_MODULES = YES;CLANG_ENABLE_OBJC_ARC = YES;PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;PRODUCT_NAME = "$(TARGET_NAME)";INFOPLIST_FILE = BlindNavigator/Info.plist;GENERATE_INFOPLIST_FILE = NO;SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";TARGETED_DEVICE_FAMILY = 1;CODE_SIGN_STYLE = Automatic;SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";SUPPORTS_MACCATALYST = NO;ENABLE_USER_SCRIPT_SANDBOXING = YES;SWIFT_OPTIMIZATION_LEVEL = "-Onone";GCC_OPTIMIZATION_LEVEL = 0;}; };
+89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+639A7CA24D39909E713B47F7 = { isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos;IPHONEOS_DEPLOYMENT_TARGET = 17.0;SWIFT_VERSION = 5.0;CLANG_CXX_LANGUAGE_STANDARD = "c++20";CLANG_ENABLE_MODULES = YES;CLANG_ENABLE_OBJC_ARC = YES;PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;PRODUCT_NAME = "$(TARGET_NAME)";INFOPLIST_FILE = BlindNavigator/Info.plist;GENERATE_INFOPLIST_FILE = NO;SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";TARGETED_DEVICE_FAMILY = 1;CODE_SIGN_STYLE = Automatic;SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";SUPPORTS_MACCATALYST = NO;ENABLE_USER_SCRIPT_SANDBOXING = YES;SWIFT_OPTIMIZATION_LEVEL = "-O";GCC_OPTIMIZATION_LEVEL = s;}; };
+E6DE6C99132752C914FEF632 = { isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
+C57128001CE614BF8549D6BB = { isa = XCConfigurationList; buildConfigurations = (7082CC0B6FC1282FCEABD07A,639A7CA24D39909E713B47F7); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+862894B703A6DEDF96A9DD6C = { isa = XCConfigurationList; buildConfigurations = (89E1FD6268CC0F221A2BE178,E6DE6C99132752C914FEF632); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+0E8A3AD980EC179856012B7E = { isa = PBXNativeTarget; buildConfigurationList = C57128001CE614BF8549D6BB; buildPhases = (BCE16DD0260827ECF338C787,7561BFB015D8F536760CB671,0189424A5A60FED329FA868E); buildRules = (); dependencies = (); name = BlindNavigator; productName = BlindNavigator; productReference = 38A007151ABE87CC01A5B6E9; productType = "com.apple.product-type.application"; };
+98F54143AB4E86B28C3AFEE0 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; }; buildConfigurationList = 862894B703A6DEDF96A9DD6C; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base); mainGroup = 64292B1C2B2E13EAD8788FC8; projectDirPath = ""; projectRoot = ""; targets = (0E8A3AD980EC179856012B7E); };
+}; rootObject = 98F54143AB4E86B28C3AFEE0; }
