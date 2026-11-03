@@ -14,6 +14,66 @@ Commands below run from the **repository root**. The Windows workflow has been
 tested; the Linux examples target x86-64 Ubuntu/Debian and have not been run in
 this project. Bash examples refer to Linux, including a Linux environment in WSL.
 
+## When you reopen the project
+
+After completing sections 1–3 once, use this workflow. Opening the project does
+not compile C++ files or update the executables in `perception/build/`.
+
+### Windows: rebuild and run
+
+1. Open a PowerShell terminal at the **repository root**, the folder containing
+   `perception/`. Prepare that terminal for x64 builds using the commands under
+   [Windows terminal setup](#windows-powershell). Repeat terminal setup for each
+   new terminal; it is not a reinstall or a CMake configure step.
+2. Rebuild after editing C++ files or pulling updated code:
+
+   ```powershell
+   cmake --build perception/build
+   ```
+
+   Wait for a successful build before continuing. If the build fails, the old
+   `.exe` may still exist; running it will not run your latest code. You can also
+   run this build command whenever you are unsure: it only rebuilds what changed.
+3. After relevant code changes, run the automated checks:
+
+   ```powershell
+   ctest --test-dir perception/build --output-on-failure
+   ```
+4. Start live camera detection:
+
+   ```powershell
+   .\perception\build\detect_camera.exe --live perception\models\yoloe-26n-seg.onnx 0
+   ```
+
+   `0` selects the default camera. Focus the camera window and press **Q** or
+   **Esc**, or close the window, to stop. Append `100` to stop after 100 frames.
+
+If no code changed and you only want to run the existing program, go directly to
+step 4 in a regular PowerShell terminal at the repository root. You do not need
+to configure, rebuild, rerun tests, export the model, or activate Python each time
+you open the project. For image detection and the other camera modes, see
+sections 4 and 5.
+
+On Linux, rebuild and test with the same `cmake` and `ctest` commands, then run
+`./perception/build/detect_camera --live perception/models/yoloe-26n-seg.onnx 0`.
+
+### When to configure again
+
+Use the full configure command in section 2 on first setup, if `perception/build/`
+is missing, after changing dependencies in `vcpkg.json`, or when switching build
+tools. For ordinary C++ edits, the build command above is enough; CMake also
+regenerates build files when needed after `CMakeLists.txt` changes.
+
+If `--live` only prints usage mentioning `--preview`, check the executable:
+
+```powershell
+.\perception\build\detect_camera.exe --help
+```
+
+The current executable lists `--preview`, `--once`, and `--live`. If those modes
+are missing, rebuild successfully and check that you are running the executable
+from this checkout. See section 2 to reset an incorrect CMake configuration.
+
 ## 1. Prerequisites
 
 You need a C++20 compiler, CMake 3.20+, Ninja, and vcpkg. Git is assumed available.
@@ -28,6 +88,20 @@ or use an existing Visual Studio installation. Select **Desktop development
 with C++**, including MSVC x64/x86 tools, a Windows SDK, and **C++ CMake tools
 for Windows**. Open **x64 Native Tools Command Prompt for Visual Studio**, then
 enter `powershell`, or use a Developer PowerShell configured for x64.
+
+To prepare an ordinary PowerShell terminal (including a terminal inside your
+editor), run this once per new terminal. It finds Visual Studio or Build Tools
+with the C++ compiler and CMake tools installed, and enables the x64 environment
+without changing your current directory:
+
+```powershell
+$vsInstall = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" `
+  -latest -products '*' `
+  -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.CMake.Project `
+  -property installationPath
+if (-not $vsInstall) { throw 'Install the Visual Studio Desktop development with C++ workload first.' }
+& "$vsInstall/Common7/Tools/Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+```
 
 Check `Get-Command cl`, `cmake --version`, and `ninja --version`. If needed,
 install [CMake](https://cmake.org/download/) and
@@ -65,6 +139,9 @@ for setup details. If you already use vcpkg elsewhere, substitute its path below
 
 ## 2. Configure and build
 
+This is the initial setup step. For later C++ edits, use
+`cmake --build perception/build` as shown in the everyday workflow above.
+
 ### Windows (PowerShell, x64 developer environment)
 
 ```powershell
@@ -90,7 +167,14 @@ cmake --build perception/build
 Configure on first setup or when changing toolchains. Rebuild after editing C++
 code; rerunning an existing executable needs no rebuild. To reset a failed or
 incorrect compiler configuration, add `--fresh` (CMake 3.24+) to the full configure
-command. Use separate checkouts/build directories for Windows and Linux.
+command (for example, `cmake --fresh -S perception -B perception/build -G Ninja`
+followed by all the `-D` options shown above). This resets CMake's cached settings;
+run it from the x64 developer environment and then build again. Use separate
+checkouts/build directories for Windows and Linux.
+
+If dependency installation was previously disabled with
+`-DVCPKG_MANIFEST_INSTALL=OFF`, add `-DVCPKG_MANIFEST_INSTALL=ON` to the configure
+command when updating dependencies so vcpkg installs the updated manifest.
 
 ## 3. Obtain and validate the model
 
