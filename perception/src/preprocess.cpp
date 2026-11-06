@@ -33,7 +33,8 @@ PreparedImage preprocessRgbChw(const cv::Mat &bgr) {
                        cv::Scalar(114, 114, 114));
     cv::cvtColor(padded, rgb, cv::COLOR_BGR2RGB);
     rgb.convertTo(normalized, CV_32FC3, 1.0 / 255.0);
-    PreparedImage result{std::vector<float>(3 * 640 * 640), bgr.size(), scale, left, top};
+    PreparedImage result{
+        std::vector<float>(3 * 640 * 640), bgr.size(), scale, left, top, resizedSize};
     std::vector<cv::Mat> planes;
     for (int channel = 0; channel < 3; ++channel)
         planes.emplace_back(640, 640, CV_32F, result.pixels.data() + channel * 640 * 640);

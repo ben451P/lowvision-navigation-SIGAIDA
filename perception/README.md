@@ -6,9 +6,10 @@ boxes, confidence scores, and class IDs. The CLI also saves an annotated image.
 
 Box detection is integrated and checked against Python inference. A separate
 webcam preview displays raw frames without loading a model. Live camera detection
-uses the same detector for successive frames. Segmentation masks, distance estimation,
-and navigation instructions remain future
-work. Broader accuracy evaluation across the 15 target classes is pending.
+uses the same detector for successive frames. The decoder also returns an original-size
+binary instance mask per detection; the demos currently still draw boxes and labels.
+Mask rendering, distance estimation, and navigation instructions remain future work.
+Real-model mask parity and broader accuracy evaluation across the 15 target classes are pending.
 
 Commands below run from the **repository root**. The Windows workflow has been
 tested; the Linux examples target x86-64 Ubuntu/Debian and have not been run in
@@ -340,7 +341,7 @@ saves an annotated image. Use PNG to preserve the captured pixels for comparison
 
 ## 6. Run tests
 
-The default `yoloe_contract` test checks preprocessing and box decoding without
+The default `yoloe_contract` test checks preprocessing, box decoding, and synthetic masks without
 model files or Python. `camera_preview_cli` checks help and invalid arguments
 without opening a camera or a window. The optional parity test also checks that
 live mode rejects incompatible model metadata before opening a camera.

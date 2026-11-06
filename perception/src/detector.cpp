@@ -1,6 +1,6 @@
 // Purpose: provide the shared YOLOE detection and drawing functions.
 // Validate the model, run ONNX inference, decode boxes into original-image pixels,
-// and draw class names/confidence. Segmentation masks are not reconstructed here.
+// reconstruct instance masks, and draw boxes with class names/confidence.
 // detect_camera.cpp and detect_image.cpp call these functions for camera frames
 // and saved images. This file does not open a camera or manage display windows.
 #include "detector.hpp"
@@ -28,8 +28,56 @@ void checkTensor(const Ort::Value &tensor, const std::vector<int64_t> &shape) {
 void checkInput(const PreparedImage &input) {
     if (input.pixels.size() != 3 * 640 * 640 || input.originalSize.width <= 0 ||
         input.originalSize.height <= 0 || !std::isfinite(input.scale) || input.scale <= 0 ||
-        input.left < 0 || input.left >= 640 || input.top < 0 || input.top >= 640)
+        input.left < 0 || input.left >= 640 || input.top < 0 || input.top >= 640 ||
+        input.resizedSize.width <= 0 || input.resizedSize.width > 640 ||
+        input.resizedSize.height <= 0 || input.resizedSize.height > 640 ||
+        input.left != (640 - input.resizedSize.width) / 2 ||
+        input.top != (640 - input.resizedSize.height) / 2)
         throw std::invalid_argument("Invalid YOLOE input buffer or letterbox transform");
+}
+
+cv::Mat reconstructMask(const float *coefficients, const float *prototypes,
+                        const PreparedImage &input, const cv::Rect &crop) {
+    cv::Mat logits = cv::Mat::zeros(160, 160, CV_32F);
+    float *values = logits.ptr<float>();
+    for (int k = 0; k < 32; ++k) {
+        if (coefficients[k] == 0)
+            continue;
+        for (int p = 0; p < 160 * 160; ++p)
+            values[p] += coefficients[k] * prototypes[k * 160 * 160 + p];
+    }
+    for (int p = 0; p < 160 * 160; ++p)
+        if (!std::isfinite(values[p]))
+            throw std::runtime_error("Non-finite reconstructed YOLOE mask");
+
+    // Prototypes are 1/4 input resolution. Upsample only enough to crop the actual
+    // letterbox boundaries on whole pixels, matching the pinned native-mask path.
+    int factor = 1;
+    while ((input.left * factor) % 4 || (input.top * factor) % 4 ||
+           (input.resizedSize.width * factor) % 4 || (input.resizedSize.height * factor) % 4)
+        factor *= 2;
+    cv::Mat working = logits;
+    if (factor > 1)
+        cv::resize(logits, working, cv::Size(160 * factor, 160 * factor), 0, 0, cv::INTER_LINEAR);
+    const cv::Rect content(input.left * factor / 4, input.top * factor / 4,
+                           input.resizedSize.width * factor / 4,
+                           input.resizedSize.height * factor / 4);
+    cv::Mat restored;
+    cv::resize(working(content), restored, input.originalSize, 0, 0, cv::INTER_LINEAR);
+
+    cv::Mat mask = cv::Mat::zeros(input.originalSize, CV_8UC1);
+    for (int y = 0; y < mask.rows; ++y) {
+        const float *source = restored.ptr<float>(y);
+        uchar *destination = mask.ptr<uchar>(y);
+        for (int x = 0; x < mask.cols; ++x) {
+            if (!std::isfinite(source[x]))
+                throw std::runtime_error("Non-finite resized YOLOE mask");
+            if (x >= crop.x && x < crop.x + crop.width && y >= crop.y && y < crop.y + crop.height &&
+                source[x] > 0)
+                destination[x] = 255;
+        }
+    }
+    return mask;
 }
 } // namespace
 
@@ -110,7 +158,14 @@ std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
         const float y2 = restore(row[3], input.top, input.originalSize.height);
         if (x2 <= x1 || y2 <= y1)
             continue;
-        detections.push_back({{x1, y1, x2 - x1, y2 - y1}, score, static_cast<int>(row[5])});
+        // Use the original restored endpoints so float width subtraction/addition
+        // cannot move a half-open crop boundary across an integer pixel.
+        const int left = static_cast<int>(std::ceil(x1));
+        const int top = static_cast<int>(std::ceil(y1));
+        const cv::Rect crop(left, top, static_cast<int>(std::ceil(x2)) - left,
+                            static_cast<int>(std::ceil(y2)) - top);
+        auto mask = reconstructMask(row + 6, prototypes.GetTensorData<float>(), input, crop);
+        detections.push_back({{x1, y1, x2 - x1, y2 - y1}, score, static_cast<int>(row[5]), mask});
     }
     return detections;
 }

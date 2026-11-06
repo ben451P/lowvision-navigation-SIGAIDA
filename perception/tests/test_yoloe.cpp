@@ -32,6 +32,7 @@ void unitTests() {
     cv::Mat image(321, 640, CV_8UC3, cv::Scalar(10, 20, 30));
     auto input = preprocessRgbChw(image);
     require(input.left == 0 && input.top == 159 && input.scale == 1, "Odd padding mismatch");
+    require(input.resizedSize == cv::Size(640, 321), "Landscape content dimensions mismatch");
     require(std::abs(input.pixels[0] - 114.0f / 255) < 1e-6f, "Missing padding");
     require(std::abs(input.pixels[159 * 640] - 30.0f / 255) < 1e-6f, "RGB red mismatch");
     require(std::abs(input.pixels[640 * 640 + 159 * 640] - 20.0f / 255) < 1e-6f,
@@ -41,10 +42,13 @@ void unitTests() {
     require(std::abs(input.pixels[480 * 640] - 114.0f / 255) < 1e-6f, "Bottom padding mismatch");
     auto portrait = preprocessRgbChw(cv::Mat(640, 321, CV_8UC3, cv::Scalar(0, 0, 0)));
     require(portrait.left == 159 && portrait.top == 0, "Portrait padding mismatch");
+    require(portrait.resizedSize == cv::Size(321, 640), "Portrait content dimensions mismatch");
     auto tie = preprocessRgbChw(cv::Mat(1280, 641, CV_8UC3, cv::Scalar(0, 0, 0)));
     require(tie.left == 160, "Resize must use Python ties-to-even rounding");
+    require(tie.resizedSize == cv::Size(320, 640), "Rounded content dimensions mismatch");
     auto thin = preprocessRgbChw(cv::Mat(2000, 1, CV_8UC3, cv::Scalar(0, 0, 0)));
     require(thin.left == 319, "Thin image must retain at least one pixel");
+    require(thin.resizedSize == cv::Size(1, 640), "Thin image content dimensions mismatch");
     rejects([] { preprocessRgbChw(cv::Mat()); }, "Empty image accepted");
     rejects([] { preprocessRgbChw(cv::Mat(1, 1, CV_8UC1)); }, "Grayscale image accepted");
 
@@ -114,6 +118,126 @@ void unitTests() {
     require(decodeYoloeDetections(predictions, prototypes, scaled)[0].box ==
                 cv::Rect2f(20, 40, 200, 160),
             "Scale reversal mismatch");
+
+    // Invalid content dimensions must be rejected before a future mask crop uses them.
+    for (const cv::Size size :
+         {cv::Size(0, 321), cv::Size(640, 0), cv::Size(-1, 321), cv::Size(641, 321),
+          cv::Size(640, std::numeric_limits<int>::max())}) {
+        auto invalid = scaled;
+        invalid.resizedSize = size;
+        rejects([&] { decodeYoloeDetections(predictions, prototypes, invalid); },
+                "Invalid content dimensions accepted");
+    }
+    auto invalid = scaled;
+    --invalid.top; // The rectangle fits but is no longer centered.
+    rejects([&] { decodeYoloeDetections(predictions, prototypes, invalid); },
+            "Off-center vertical content accepted");
+    invalid = portrait;
+    --invalid.left;
+    rejects([&] { decodeYoloeDetections(predictions, prototypes, invalid); },
+            "Off-center horizontal content accepted");
+}
+
+std::vector<Detection> decodeMaskFixture(std::vector<float> &rows, std::vector<float> &planes,
+                                         cv::Size size = {640, 640}) {
+    auto input = preprocessRgbChw(cv::Mat(size, CV_8UC3, cv::Scalar(0, 0, 0)));
+    auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    const int64_t rowShape[]{1, 300, 38}, planeShape[]{1, 32, 160, 160};
+    auto predictions =
+        Ort::Value::CreateTensor<float>(memory, rows.data(), rows.size(), rowShape, 3);
+    auto prototypes =
+        Ort::Value::CreateTensor<float>(memory, planes.data(), planes.size(), planeShape, 4);
+    return decodeYoloeDetections(predictions, prototypes, input);
+}
+
+void maskTests() {
+    std::vector<float> rows(300 * 38), planes(32 * 160 * 160);
+    rows[2] = rows[3] = 640;
+    rows[4] = 0.9f;
+    auto actual = decodeMaskFixture(rows, planes);
+    require(actual.size() == 1, "Empty mask must not remove a confident detection");
+    require(actual[0].mask.type() == CV_8UC1 && actual[0].mask.size() == cv::Size(640, 640),
+            "Mask must be original-size uint8");
+    require(cv::countNonZero(actual[0].mask) == 0, "Zero logits must be background");
+
+    // All channels contribute to a weighted sum, not independent binary masks.
+    std::fill(planes.begin(), planes.begin() + 160 * 160, 1.0f);
+    std::fill(planes.begin() + 31 * 160 * 160, planes.end(), 1.0f);
+    rows[6] = 2;
+    rows[37] = -1;
+    actual = decodeMaskFixture(rows, planes);
+    require(cv::countNonZero(actual[0].mask == 255) == 640 * 640,
+            "Positive weighted sum must be foreground 255");
+    rows[6] = 1;
+    rows[37] = -2;
+    require(cv::countNonZero(decodeMaskFixture(rows, planes)[0].mask) == 0,
+            "Negative weighted sum must be background");
+
+    rows[6] = 0;
+    rows[37] = 1;
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 160; ++x)
+            planes[31 * 160 * 160 + y * 160 + x] = x - 79.5f;
+    std::copy_n(rows.begin(), 38, rows.begin() + 38);
+    rows[38 + 37] = -1; // Same class and box, opposite halves selected.
+    actual = decodeMaskFixture(rows, planes);
+    require(actual.size() == 2 && actual[0].classId == actual[1].classId,
+            "Same-class overlapping instances must remain separate");
+    require(actual[0].mask.at<uchar>(100, 319) == 0 && actual[0].mask.at<uchar>(100, 320) == 255 &&
+                actual[1].mask.at<uchar>(100, 319) == 255 &&
+                actual[1].mask.at<uchar>(100, 320) == 0,
+            "Prototype coefficients or interpolation boundary misread");
+    rows[38 + 4] = 0;
+
+    // Cropping uses integer pixel positions against the float xyxy box.
+    std::fill(planes.begin(), planes.end(), 1.0f);
+    rows[0] = 10.2f;
+    rows[1] = 20.2f;
+    rows[2] = 13.8f;
+    rows[3] = 24.8f;
+    cv::Mat expected = cv::Mat::zeros(640, 640, CV_8UC1);
+    expected(cv::Rect(11, 21, 3, 4)).setTo(255);
+    require(cv::countNonZero(decodeMaskFixture(rows, planes)[0].mask != expected) == 0,
+            "Fractional box crop must be half-open");
+    rows[2] = 10.8f;
+    require(cv::countNonZero(decodeMaskFixture(rows, planes)[0].mask) == 0,
+            "Subpixel box may have no foreground pixels");
+    rows[0] = rows[1] = -50;
+    rows[2] = rows[3] = 700;
+    require(cv::countNonZero(decodeMaskFixture(rows, planes)[0].mask) == 640 * 640,
+            "Mask box must clip to image edges");
+
+    // Check unpadding for f=1, f=2, f=4, resized ties, and one-pixel content.
+    for (const cv::Size size : {cv::Size(640, 321), cv::Size(321, 640), cv::Size(640, 324),
+                                cv::Size(641, 1280), cv::Size(1, 2000)}) {
+        const bool horizontal = size.width > 1 && size.width < size.height;
+        for (int y = 0; y < 160; ++y)
+            for (int x = 0; x < 160; ++x)
+                planes[31 * 160 * 160 + y * 160 + x] = (horizontal ? x : y) - 79.5f;
+        const auto mask = decodeMaskFixture(rows, planes, size)[0].mask;
+        const int cx = size.width / 2, cy = size.height / 2;
+        require(mask.size() == size &&
+                    mask.at<uchar>(horizontal ? cy : cy - 2, horizontal ? cx - 2 : cx) == 0 &&
+                    mask.at<uchar>(horizontal ? cy : cy + 2, horizontal ? cx + 2 : cx) == 255,
+                "Letterbox reversal shifted mask boundary");
+    }
+
+    // A returned mask must own storage after tensor backing buffers leave scope.
+    const auto saved = [] {
+        std::vector<float> localRows(300 * 38), localPlanes(32 * 160 * 160, 1);
+        localRows[2] = localRows[3] = 640;
+        localRows[4] = 0.9f;
+        localRows[6] = 1;
+        return decodeMaskFixture(localRows, localPlanes);
+    }();
+    std::fill(planes.begin(), planes.end(), 0.0f);
+    actual = decodeMaskFixture(rows, planes);
+    require(cv::countNonZero(actual[0].mask) == 0 && cv::countNonZero(saved[0].mask) == 640 * 640,
+            "Returned masks must survive tensor destruction and later decoding");
+
+    std::fill(planes.begin(), planes.end(), std::numeric_limits<float>::max());
+    rows[37] = 2;
+    rejects([&] { decodeMaskFixture(rows, planes); }, "Non-finite reconstructed logits accepted");
 }
 
 std::vector<float> readFloats(const char *path) {
@@ -170,6 +294,7 @@ int main(int argc, char **argv) {
     try {
         if (argc == 1) {
             unitTests();
+            maskTests();
             std::cout << "YOLOE preprocessing and decoding tests passed\n";
         } else {
             require(argc == 5, "Expected model, image, reference tensor, reference detections");

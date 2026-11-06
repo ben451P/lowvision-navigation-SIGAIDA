@@ -9,8 +9,9 @@ struct PreparedImage {
     double scale;
     int left;
     int top;
+    cv::Size resizedSize; // Actual content dimensions before padding, including resize rounding.
 };
 
 // Ultralytics LetterBox(auto=False): centered 114 padding, linear resize to 640x640.
-// Carries the actual scale/padding so detection boxes can be mapped back consistently.
+// Carries the actual scale, padding, and content size for box and mask coordinate reversal.
 PreparedImage preprocessRgbChw(const cv::Mat &bgr);

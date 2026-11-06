@@ -9,6 +9,7 @@ struct Detection {
     cv::Rect2f box; // Top-left x, y, width, height in original-image pixels.
     float confidence;
     int classId;
+    cv::Mat mask; // Owning original-image CV_8UC1 mask: background 0, foreground 255.
 };
 
 // Ordered SIGAIDA vocabulary. validateYoloeModel checks model metadata against it.
@@ -16,7 +17,8 @@ const std::vector<std::string> &yoloeClassNames();
 void validateYoloeModel(Ort::Session &session);
 
 // Decode [1,300,38] xyxy/confidence/class/mask rows and validate [1,32,160,160]
-// prototypes. Masks are not reconstructed. NMS-free predictions need no extra NMS.
+// prototypes. Returns one binary mask per retained detection, including empty masks.
+// NMS-free predictions need no extra NMS.
 std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
                                              const Ort::Value &prototypes,
                                              const PreparedImage &input,
