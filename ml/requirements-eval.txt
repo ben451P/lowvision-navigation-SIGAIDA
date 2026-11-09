@@ -1,0 +1,4 @@
+-r requirements.txt
+pandas
+pyarrow
+scikit-learn

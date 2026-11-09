@@ -1,0 +1,538 @@
+[
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9746835443037974,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.9367088607594937,
+    "nn_top1_class": 0.9810126582278481,
+    "within_class_top1": 0.9629629629629629,
+    "within_class_n": 108,
+    "sim_same_instance": 0.70214656470289,
+    "sim_same_class_other_instance": 0.22680753762425565,
+    "sim_other_class": 0.059563926978206526,
+    "gap_instance_vs_sameclass": 0.4753390270786344,
+    "auc_instance_vs_sameclass": 0.9519011839708561,
+    "auc_instance_vs_any": 0.9954061493451175,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        2
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        2
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "cls",
+    "mode": "full",
+    "seconds": 4.9
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.740506329113924,
+    "proto_top1_class": 0.9177215189873418,
+    "nn_top1": 0.6772151898734177,
+    "nn_top1_class": 0.8607594936708861,
+    "within_class_top1": 0.7222222222222222,
+    "within_class_n": 108,
+    "sim_same_instance": 0.5818292349141244,
+    "sim_same_class_other_instance": 0.3438018373839679,
+    "sim_other_class": 0.16404482081386657,
+    "gap_instance_vs_sameclass": 0.2380273975301565,
+    "auc_instance_vs_sameclass": 0.8247741108235068,
+    "auc_instance_vs_any": 0.9533024377542813,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        5
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        3
+      ],
+      [
+        "candle -> poop_emoji",
+        3
+      ],
+      [
+        "clock -> vase",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        2
+      ],
+      [
+        "wolf_plushie -> bear_plushie",
+        2
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "mean",
+    "mode": "full",
+    "seconds": 2.0
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.7848101265822784,
+    "proto_top1_class": 0.9177215189873418,
+    "nn_top1": 0.6962025316455697,
+    "nn_top1_class": 0.879746835443038,
+    "within_class_top1": 0.7870370370370371,
+    "within_class_n": 108,
+    "sim_same_instance": 0.9196614671868888,
+    "sim_same_class_other_instance": 0.8886138774210313,
+    "sim_other_class": 0.8416867063988637,
+    "gap_instance_vs_sameclass": 0.03104758976585753,
+    "auc_instance_vs_sameclass": 0.750399949669255,
+    "auc_instance_vs_any": 0.915352562097835,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        5
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        2
+      ],
+      [
+        "candle -> poop_emoji",
+        2
+      ],
+      [
+        "clock -> vase",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        2
+      ],
+      [
+        "poop_emoji -> candle",
+        2
+      ],
+      [
+        "vase -> teapot",
+        2
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "gem",
+    "mode": "full",
+    "seconds": 1.7
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9556962025316456,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.8860759493670886,
+    "nn_top1_class": 1.0,
+    "within_class_top1": 0.9351851851851852,
+    "within_class_n": 108,
+    "sim_same_instance": 0.7156978934480432,
+    "sim_same_class_other_instance": 0.19263851735195203,
+    "sim_other_class": 0.048082967666206525,
+    "gap_instance_vs_sameclass": 0.5230593760960912,
+    "auc_instance_vs_sameclass": 0.9549240245422299,
+    "auc_instance_vs_any": 0.9959688348361715,
+    "top_confusions": [
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        2
+      ],
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        2
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "cls",
+    "mode": "full",
+    "seconds": 3.9
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.7721518987341772,
+    "proto_top1_class": 0.9367088607594937,
+    "nn_top1": 0.7215189873417721,
+    "nn_top1_class": 0.9113924050632911,
+    "within_class_top1": 0.7407407407407407,
+    "within_class_n": 108,
+    "sim_same_instance": 0.5900190066960123,
+    "sim_same_class_other_instance": 0.3549180684351652,
+    "sim_other_class": 0.16067324695345014,
+    "gap_instance_vs_sameclass": 0.23510093826084705,
+    "auc_instance_vs_sameclass": 0.8350260042181957,
+    "auc_instance_vs_any": 0.9664221493955434,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        5
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        3
+      ],
+      [
+        "wolf_plushie -> grey_sloth_plushie",
+        3
+      ],
+      [
+        "candle -> poop_emoji",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        2
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        2
+      ],
+      [
+        "poop_emoji -> candle",
+        2
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "mean",
+    "mode": "full",
+    "seconds": 3.9
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.7911392405063291,
+    "proto_top1_class": 0.9683544303797469,
+    "nn_top1": 0.7215189873417721,
+    "nn_top1_class": 0.9113924050632911,
+    "within_class_top1": 0.7407407407407407,
+    "within_class_n": 108,
+    "sim_same_instance": 0.9368804304571877,
+    "sim_same_class_other_instance": 0.9139919522844377,
+    "sim_other_class": 0.8702930871570331,
+    "gap_instance_vs_sameclass": 0.02288847817274997,
+    "auc_instance_vs_sameclass": 0.7283817467165181,
+    "auc_instance_vs_any": 0.9413073697980684,
+    "top_confusions": [
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        6
+      ],
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        3
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        3
+      ],
+      [
+        "wolf_plushie -> grey_sloth_plushie",
+        3
+      ],
+      [
+        "bear_plushie -> wolf_plushie",
+        2
+      ],
+      [
+        "poop_emoji -> candle",
+        2
+      ],
+      [
+        "wolf_plushie -> bear_plushie",
+        2
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "gem",
+    "mode": "full",
+    "seconds": 3.5
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9873417721518988,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.9620253164556962,
+    "nn_top1_class": 1.0,
+    "within_class_top1": 0.9814814814814815,
+    "within_class_n": 108,
+    "sim_same_instance": 0.7496662509371663,
+    "sim_same_class_other_instance": 0.23756138724717007,
+    "sim_other_class": 0.050397789508279306,
+    "gap_instance_vs_sameclass": 0.5121048636899963,
+    "auc_instance_vs_sameclass": 0.9616228070175439,
+    "auc_instance_vs_any": 0.9966888589242501,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        1
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        1
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "cls",
+    "mode": "center",
+    "seconds": 1.6
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9113924050632911,
+    "proto_top1_class": 0.9873417721518988,
+    "nn_top1": 0.8607594936708861,
+    "nn_top1_class": 0.9556962025316456,
+    "within_class_top1": 0.8888888888888888,
+    "within_class_n": 108,
+    "sim_same_instance": 0.6920105438047682,
+    "sim_same_class_other_instance": 0.4275071235453771,
+    "sim_other_class": 0.13503550605485262,
+    "gap_instance_vs_sameclass": 0.2645034202593911,
+    "auc_instance_vs_sameclass": 0.8642118445019653,
+    "auc_instance_vs_any": 0.9835550862065203,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        3
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        1
+      ],
+      [
+        "clock -> vase",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ],
+      [
+        "monster_toy -> bear_plushie",
+        1
+      ],
+      [
+        "wolf_plushie -> grey_sloth_plushie",
+        1
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "mean",
+    "mode": "center",
+    "seconds": 1.6
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.930379746835443,
+    "proto_top1_class": 0.9936708860759493,
+    "nn_top1": 0.879746835443038,
+    "nn_top1_class": 0.9873417721518988,
+    "within_class_top1": 0.9074074074074074,
+    "within_class_n": 108,
+    "sim_same_instance": 0.9339767649159794,
+    "sim_same_class_other_instance": 0.8935255857153994,
+    "sim_other_class": 0.8285198014332036,
+    "gap_instance_vs_sameclass": 0.040451179200579945,
+    "auc_instance_vs_sameclass": 0.8331955229604064,
+    "auc_instance_vs_any": 0.9734849311322415,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        4
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        3
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        1
+      ],
+      [
+        "clock -> vase",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ]
+    ],
+    "backbone": "dinov2-small",
+    "pooling": "gem",
+    "mode": "center",
+    "seconds": 1.4
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9810126582278481,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.9430379746835443,
+    "nn_top1_class": 1.0,
+    "within_class_top1": 0.9722222222222222,
+    "within_class_n": 108,
+    "sim_same_instance": 0.7568676672135181,
+    "sim_same_class_other_instance": 0.1954073787228406,
+    "sim_other_class": 0.040452322146949576,
+    "gap_instance_vs_sameclass": 0.5614602884906774,
+    "auc_instance_vs_sameclass": 0.9594597833381268,
+    "auc_instance_vs_any": 0.9967121324301274,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        1
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "cls",
+    "mode": "center",
+    "seconds": 3.1
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9240506329113924,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.8417721518987342,
+    "nn_top1_class": 0.9683544303797469,
+    "within_class_top1": 0.8888888888888888,
+    "within_class_n": 108,
+    "sim_same_instance": 0.7054231646988127,
+    "sim_same_class_other_instance": 0.44520183146519005,
+    "sim_other_class": 0.13057041893596524,
+    "gap_instance_vs_sameclass": 0.2602213332336227,
+    "auc_instance_vs_sameclass": 0.8608894161633592,
+    "auc_instance_vs_any": 0.9853391458914262,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        4
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "mean",
+    "mode": "center",
+    "seconds": 3.0
+  },
+  {
+    "n_images": 158,
+    "n_subjects": 30,
+    "proto_top1": 0.9177215189873418,
+    "proto_top1_class": 1.0,
+    "nn_top1": 0.8670886075949367,
+    "nn_top1_class": 0.9810126582278481,
+    "within_class_top1": 0.8796296296296297,
+    "within_class_n": 108,
+    "sim_same_instance": 0.9480944655792057,
+    "sim_same_class_other_instance": 0.9184813800527424,
+    "sim_other_class": 0.8559860471836016,
+    "gap_instance_vs_sameclass": 0.029613085526463356,
+    "auc_instance_vs_sameclass": 0.8113540767903364,
+    "auc_instance_vs_any": 0.9787865630413818,
+    "top_confusions": [
+      [
+        "colorful_sneaker -> shiny_sneaker",
+        5
+      ],
+      [
+        "shiny_sneaker -> colorful_sneaker",
+        4
+      ],
+      [
+        "bear_plushie -> wolf_plushie",
+        1
+      ],
+      [
+        "bear_plushie -> grey_sloth_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> wolf_plushie",
+        1
+      ],
+      [
+        "grey_sloth_plushie -> bear_plushie",
+        1
+      ]
+    ],
+    "backbone": "dinov2-base",
+    "pooling": "gem",
+    "mode": "center",
+    "seconds": 3.0
+  }
+]
