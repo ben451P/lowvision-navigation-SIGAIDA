@@ -1,0 +1,17 @@
+{
+ "model": "yolo11n.pt",
+ "epochs": 25,
+ "imgsz": 640,
+ "train_seconds": 9288,
+ "mAP50": 0.3071831766584491,
+ "mAP50_95": 0.22565396076073183,
+ "identify_top1": 0.30333333333333334,
+ "localise_iou50": 0.5841666666666666,
+ "per_split_identify": {
+  "pose_and_distractors": 0.09333333333333334,
+  "pose": 0.18,
+  "in_distribution": 0.59,
+  "distractors": 0.35
+ },
+ "ms_per_image": 9.019613265991211
+}

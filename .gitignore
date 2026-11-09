@@ -1,2 +1,12 @@
 .DS_Store
 .venv/
+ml/data/
+ml/outputs/
+__pycache__/
+.ipynb_checkpoints/
+*.pt
+*.onnx
+*.db
+*.db-shm
+*.db-wal
+runs/
