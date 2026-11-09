@@ -1,0 +1,435 @@
+{
+  "dataset": {
+    "objects": 50,
+    "people": 6,
+    "query_windows": 504,
+    "query_frames": 2519,
+    "chance_task_a": 0.1322751322751323
+  },
+  "models": {
+    "dinov2-small": {
+      "params_m": 22.1,
+      "dim": 384,
+      "latency_ms_this_mac": 12.1,
+      "task_a": {
+        "1 photo, whole frame, single frame": 0.5756252481143311,
+        "10 photos, whole frame, single frame": 0.6701071853910282,
+        "10 photos, object crops, single frame": 0.8789202064311235,
+        "10 photos, object crops, 0.5 s of video": 0.8968253968253969,
+        "10 photos stored whole + cropped, 0.5 s of video": 0.9146825396825397
+      },
+      "task_a_shots": {
+        "1": 0.7738095238095238,
+        "3": 0.8630952380952381,
+        "10": 0.8968253968253969
+      },
+      "task_b": {
+        "1 photo, whole frame, single frame": {
+          "auc": 0.6433385416666667,
+          "balanced_accuracy_held_out_threshold": 0.5129629629629631,
+          "global_threshold": 0.15528153806924822,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 2160
+        },
+        "10 photos, object crops, 0.5 s of video": {
+          "auc": 0.8386067708333332,
+          "balanced_accuracy_held_out_threshold": 0.7268518518518519,
+          "global_threshold": 0.4464392948150635,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        },
+        "10 photos stored whole + cropped, 0.5 s of video": {
+          "auc": 0.80703125,
+          "balanced_accuracy_held_out_threshold": 0.6918981481481481,
+          "global_threshold": 0.45866108030080793,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "task_b_corrections": {
+        "0": {
+          "balanced_accuracy": 0.6932291666666667,
+          "finds_own_item": 0.8625,
+          "false_yours_on_lookalike": 0.4760416666666666
+        },
+        "1": {
+          "balanced_accuracy": 0.8331845238095239,
+          "finds_own_item": 0.81875,
+          "false_yours_on_lookalike": 0.1523809523809524
+        },
+        "2": {
+          "balanced_accuracy": 0.8364583333333332,
+          "finds_own_item": 0.75625,
+          "false_yours_on_lookalike": 0.08333333333333333
+        }
+      },
+      "task_c": {
+        "none": 0.8789202064311235,
+        "motion blur": 0.8384279475982532,
+        "out of focus": 0.8217546645494244,
+        "dark room": 0.8404128622469234,
+        "overexposed": 0.8471615720524017,
+        "far away (low res)": 0.7582373957919809
+      },
+      "seconds": 91.2
+    },
+    "dinov2-base": {
+      "params_m": 86.6,
+      "dim": 768,
+      "latency_ms_this_mac": 21.9,
+      "task_a": {
+        "1 photo, whole frame, single frame": 0.5887256847955538,
+        "10 photos, whole frame, single frame": 0.7002778880508138,
+        "10 photos, object crops, single frame": 0.9158396188963874,
+        "10 photos, object crops, 0.5 s of video": 0.9325396825396826,
+        "10 photos stored whole + cropped, 0.5 s of video": 0.9226190476190477
+      },
+      "task_a_shots": {
+        "1": 0.746031746031746,
+        "3": 0.8829365079365079,
+        "10": 0.9325396825396826
+      },
+      "task_b": {
+        "1 photo, whole frame, single frame": {
+          "auc": 0.6088463541666667,
+          "balanced_accuracy_held_out_threshold": 0.5562962962962963,
+          "global_threshold": 0.5292381119728088,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 2160
+        },
+        "10 photos, object crops, 0.5 s of video": {
+          "auc": 0.8093098958333332,
+          "balanced_accuracy_held_out_threshold": 0.6546296296296297,
+          "global_threshold": 0.4939007130265236,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        },
+        "10 photos stored whole + cropped, 0.5 s of video": {
+          "auc": 0.79375,
+          "balanced_accuracy_held_out_threshold": 0.6912037037037037,
+          "global_threshold": 0.49452303498983385,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "task_b_corrections": {
+        "0": {
+          "balanced_accuracy": 0.6911458333333333,
+          "finds_own_item": 0.7375,
+          "false_yours_on_lookalike": 0.3552083333333333
+        },
+        "1": {
+          "balanced_accuracy": 0.7830357142857143,
+          "finds_own_item": 0.6875,
+          "false_yours_on_lookalike": 0.12142857142857141
+        },
+        "2": {
+          "balanced_accuracy": 0.8197916666666666,
+          "finds_own_item": 0.68125,
+          "false_yours_on_lookalike": 0.041666666666666664
+        }
+      },
+      "task_c": {
+        "none": 0.9158396188963874,
+        "motion blur": 0.88844779674474,
+        "out of focus": 0.8209606986899564,
+        "dark room": 0.8713775307661771,
+        "overexposed": 0.8741564112743152,
+        "far away (low res)": 0.8110361254466057
+      },
+      "seconds": 270.2
+    },
+    "siglip-base": {
+      "params_m": 92.9,
+      "dim": 768,
+      "latency_ms_this_mac": 21.0,
+      "task_a": {
+        "1 photo, whole frame, single frame": 0.6458912266772528,
+        "10 photos, whole frame, single frame": 0.7637951568082573,
+        "10 photos, object crops, single frame": 0.8638348551012306,
+        "10 photos, object crops, 0.5 s of video": 0.876984126984127,
+        "10 photos stored whole + cropped, 0.5 s of video": 0.8908730158730159
+      },
+      "task_a_shots": {
+        "1": 0.7222222222222222,
+        "3": 0.8134920634920635,
+        "10": 0.876984126984127
+      },
+      "task_b": {
+        "1 photo, whole frame, single frame": {
+          "auc": 0.67125,
+          "balanced_accuracy_held_out_threshold": 0.595462962962963,
+          "global_threshold": 0.7058955371379853,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 2160
+        },
+        "10 photos, object crops, 0.5 s of video": {
+          "auc": 0.8544921875,
+          "balanced_accuracy_held_out_threshold": 0.6479166666666667,
+          "global_threshold": 0.8093030643463135,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        },
+        "10 photos stored whole + cropped, 0.5 s of video": {
+          "auc": 0.8521484375,
+          "balanced_accuracy_held_out_threshold": 0.6844907407407407,
+          "global_threshold": 0.800273685157299,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "task_b_corrections": {
+        "0": {
+          "balanced_accuracy": 0.7,
+          "finds_own_item": 0.7875,
+          "false_yours_on_lookalike": 0.3875
+        },
+        "1": {
+          "balanced_accuracy": 0.7907173645320197,
+          "finds_own_item": 0.74375,
+          "false_yours_on_lookalike": 0.1623152709359606
+        },
+        "2": {
+          "balanced_accuracy": 0.8468750000000002,
+          "finds_own_item": 0.71875,
+          "false_yours_on_lookalike": 0.025
+        }
+      },
+      "task_c": {
+        "none": 0.8638348551012306,
+        "motion blur": 0.6697102024612942,
+        "out of focus": 0.6705041683207622,
+        "dark room": 0.7427550615323542,
+        "overexposed": 0.7431520444620882,
+        "far away (low res)": 0.5176657403731639
+      },
+      "text_description": {
+        "task_a (name only, object crop, 0.5 s)": 0.9087301587301587,
+        "task_b (name only, object crop, 0.5 s)": {
+          "auc": 0.5994140625,
+          "balanced_accuracy_held_out_threshold": 0.59375,
+          "global_threshold": 0.08031205832958221,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "seconds": 215.8
+    },
+    "mobileclip2-s0": {
+      "params_m": 11.4,
+      "dim": 512,
+      "latency_ms_this_mac": 15.7,
+      "task_a": {
+        "1 photo, whole frame, single frame": 0.6804287415641127,
+        "10 photos, whole frame, single frame": 0.7550615323541088,
+        "10 photos, object crops, single frame": 0.9182215164747916,
+        "10 photos, object crops, 0.5 s of video": 0.9226190476190477,
+        "10 photos stored whole + cropped, 0.5 s of video": 0.9325396825396826
+      },
+      "task_a_shots": {
+        "1": 0.8075396825396826,
+        "3": 0.8968253968253969,
+        "10": 0.9226190476190477
+      },
+      "task_b": {
+        "1 photo, whole frame, single frame": {
+          "auc": 0.6251640625,
+          "balanced_accuracy_held_out_threshold": 0.5514814814814815,
+          "global_threshold": 0.525735456943512,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 2160
+        },
+        "10 photos, object crops, 0.5 s of video": {
+          "auc": 0.7912109375,
+          "balanced_accuracy_held_out_threshold": 0.649537037037037,
+          "global_threshold": 0.6722671270370484,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        },
+        "10 photos stored whole + cropped, 0.5 s of video": {
+          "auc": 0.78203125,
+          "balanced_accuracy_held_out_threshold": 0.6414351851851853,
+          "global_threshold": 0.6725145363807679,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "task_b_corrections": {
+        "0": {
+          "balanced_accuracy": 0.6359375,
+          "finds_own_item": 0.76875,
+          "false_yours_on_lookalike": 0.496875
+        },
+        "1": {
+          "balanced_accuracy": 0.7433035714285714,
+          "finds_own_item": 0.69375,
+          "false_yours_on_lookalike": 0.20714285714285713
+        },
+        "2": {
+          "balanced_accuracy": 0.8229166666666666,
+          "finds_own_item": 0.6875,
+          "false_yours_on_lookalike": 0.041666666666666664
+        }
+      },
+      "task_c": {
+        "none": 0.9182215164747916,
+        "motion blur": 0.8463676061929337,
+        "out of focus": 0.8944025406907503,
+        "dark room": 0.8598650258038905,
+        "overexposed": 0.8241365621278285,
+        "far away (low res)": 0.8078602620087336
+      },
+      "text_description": {
+        "task_a (name only, object crop, 0.5 s)": 0.9107142857142857,
+        "task_b (name only, object crop, 0.5 s)": {
+          "auc": 0.6403645833333333,
+          "balanced_accuracy_held_out_threshold": 0.5513888888888889,
+          "global_threshold": 0.24879309870302677,
+          "groups": [
+            "front door",
+            "headphones",
+            "keyboard",
+            "keys",
+            "phone",
+            "remote",
+            "sunglasses",
+            "wallet",
+            "watch"
+          ],
+          "n_scores": 432
+        }
+      },
+      "seconds": 111.8
+    }
+  }
+}

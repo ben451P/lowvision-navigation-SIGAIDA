@@ -1,0 +1,11 @@
+{
+  "item": "my wallet",
+  "source": "/Users/andrewryu/Downloads/validation/P235/wallet/clutter",
+  "frames": 326,
+  "frames_with_candidate": 326,
+  "frames_reported_yours": 298,
+  "fraction_reported_yours": 0.9141104294478528,
+  "threshold": 0.67,
+  "detector_ms": 59.389022116097934,
+  "matcher_ms": 34.63594222075643
+}

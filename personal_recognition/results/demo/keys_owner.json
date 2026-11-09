@@ -1,0 +1,11 @@
+{
+  "item": "my keys",
+  "source": "/Users/andrewryu/Downloads/validation/P778/keys/clutter",
+  "frames": 306,
+  "frames_with_candidate": 306,
+  "frames_reported_yours": 306,
+  "fraction_reported_yours": 1.0,
+  "threshold": 0.67,
+  "detector_ms": 55.890800251802006,
+  "matcher_ms": 19.701798875615292
+}
