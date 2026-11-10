@@ -10,7 +10,13 @@ Hazard classes: chair, couch, dining table, backpack, suitcase.
 
 How proximity works: if depth is provided, we use it (under 1 m is near, 1–2.5 m is medium, beyond that is far). Without depth, we estimate from the box’s position and size in the frame. This assumes the phone is held roughly level and the object is on the floor.
 
-Status: logic done and tested on mock data (10 edge-case tests pass). Live demo and ONNX speed comparison are in progress (Caden).
+Status: logic done and tested on mock data (10 edge-case tests pass). YOLO11n exported to ONNX and timed on an Apple Silicon Mac (median of 50 runs):
+
+Model	Preprocess	Inference	Postprocess	Total (ms)
+PyTorch	2.4	61.0	0.8	64.2
+ONNX Runtime (default CPU)	4.8	130.0	1.6	136.4
+
+Finding: ONNX Runtime was about 2× slower than PyTorch using its default CPU settings. Since the C++ team plans to use ONNX Runtime, this is worth investigating before deploying on the iPhone. A likely next step is testing ONNX Runtime’s CoreML option, which can use Apple’s hardware acceleration. Live demo on real household video is in progress (Caden).
 
 Code: hazard/ folder on hazard_detection/main. Run python hazard_filter.py for an example and python test_hazard_filter.py for the tests.
 
