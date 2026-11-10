@@ -1,4 +1,4 @@
-Hazard Detection — Week 6 Update
+Hazard Detection — Latest Update
 
 What it does: Takes object detections from the perception pipeline and decides which are hazards. For each hazard it reports where the object is (left, center, or right), whether it’s in the user’s walking path, and how close it is (near, medium, or far).
 
