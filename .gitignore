@@ -10,3 +10,6 @@ hazard_detection/runs/
 *.pt
 *.onnx
 *.cache
+venv/
+*.mp4
+*.mov

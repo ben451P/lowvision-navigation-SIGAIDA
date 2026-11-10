@@ -1,0 +1,11 @@
+{
+  "image_w": 640,
+  "image_h": 480,
+  "detections": [
+    {"class": "chair", "conf": 0.82, "bbox": [230, 200, 400, 470], "depth_m": null},
+    {"class": "backpack", "conf": 0.61, "bbox": [20, 300, 140, 420], "depth_m": null},
+    {"class": "couch", "conf": 0.90, "bbox": [420, 150, 630, 300], "depth_m": 3.1},
+    {"class": "person", "conf": 0.95, "bbox": [300, 50, 380, 300], "depth_m": null},
+    {"class": "suitcase", "conf": 0.15, "bbox": [280, 350, 360, 460], "depth_m": null}
+  ]
+}
