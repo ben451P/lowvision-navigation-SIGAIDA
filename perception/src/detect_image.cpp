@@ -1,6 +1,7 @@
 // Purpose: run the detector on one saved image from the command line.
 // Print detections and save an annotated image. Useful for repeatable debugging
 // and regression checks without requiring a camera.
+#include "app_result.hpp"
 #include "detector.hpp"
 #include "preprocess.hpp"
 
@@ -10,10 +11,28 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
+const char *statusName(navigator::Status status) {
+    switch (status) {
+    case navigator::Status::unavailable:
+        return "unavailable";
+    case navigator::Status::searching:
+        return "searching";
+    case navigator::Status::found:
+        return "found";
+    case navigator::Status::hazard:
+        return "hazard";
+    case navigator::Status::invalidFrame:
+        return "invalidFrame";
+    }
+    throw std::logic_error("Unknown app result status");
+}
+} // namespace
+
 int main(int argc, char *argv[]) {
-    // argv[0] is the executable; the three required arguments follow it.
-    if (argc != 4) {
-        std::cerr << "Usage: detect_image <model.onnx> <input-image> <output-image>\n";
+    // Three required arguments plus an optional target class, quoted if it contains spaces.
+    if (argc != 4 && argc != 5) {
+        std::cerr << "Usage: detect_image <model.onnx> <input-image> <output-image> [target]\n";
         return 1;
     }
     // Report library and validation failures as a nonzero exit status for shell callers.
@@ -45,6 +64,13 @@ int main(int argc, char *argv[]) {
         if (!cv::imwrite(argv[3], image)) {
             std::cerr << "Could not save image: " << argv[3] << '\n';
             return 1;
+        }
+        if (argc == 5) {
+            const auto result = makeAppResult(detections, argv[4]);
+            std::cout << "App result:\n"
+                      << "  status: " << statusName(result.status) << '\n'
+                      << "  message: " << result.message << '\n'
+                      << "  distanceMeters: " << result.distanceMeters << '\n';
         }
     } catch (const Ort::Exception &error) {
         std::cerr << "ONNX Runtime error: " << error.what() << '\n';

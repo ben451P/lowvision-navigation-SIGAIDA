@@ -16,6 +16,7 @@ def run(command):
     # and summarize its presence on success.
     if result.stderr:
         print("Process emitted diagnostics on stderr (exit status 0).")
+    return result
 
 
 def main():
@@ -68,6 +69,8 @@ def main():
             rows[:, [1, 3]] = np.clip((rows[:, [1, 3]] - top) / scale, 0, height)
             rows[:, 2:4] -= rows[:, :2]
             rows = rows[(rows[:, 2] > 0) & (rows[:, 3] > 0)]
+            if name == "original":
+                original_classes = {int(value) for value in rows[:, 5]}
             tensor_path, rows_path = folder / "tensor.bin", folder / "rows.bin"
             tensor.tofile(tensor_path)
             rows.astype(np.float32).tofile(rows_path)
@@ -79,6 +82,29 @@ def main():
         annotated = cv2.imread(str(output))
         if annotated is None or annotated.shape != image.shape or np.array_equal(annotated, image):
             raise ValueError("CLI did not save an annotated image at the original dimensions")
+
+        # Exercise real inference -> adapter -> app fields, not synthetic detections.
+        missing = next(label for index, label in enumerate(CLASSES)
+                       if index not in original_classes)
+        for target, status, message in [
+            ("person", "found", "Person detected in the current image."),
+            (" \tPeRsOn ", "found", "Person detected in the current image."),
+            (missing, "searching", f"Searching for {missing}."),
+            ("water bottle", "unavailable", "Target is not supported by the current model."),
+            (" \t", "invalidFrame", "Enter a target object."),
+        ]:
+            # Remove the previous output so a stale image cannot satisfy this check.
+            output.unlink()
+            result = run([args.cli, model, root / "assets" / "original.png", output, target])
+            expected = ["App result:", f"  status: {status}",
+                        f"  message: {message}", "  distanceMeters: -1"]
+            if result.stdout.splitlines()[-4:] != expected:
+                raise ValueError(f"Wrong app fields for target {target!r}: {result.stdout}")
+            annotated = cv2.imread(str(output))
+            if (annotated is None or annotated.shape != image.shape
+                    or np.array_equal(annotated, image)):
+                raise ValueError("Target mode did not save an annotated original-size image")
+        print("Real-image app result fields: PASSED")
 
         # Same tensor layout, stale labels or wrong export semantics must be rejected.
         for key, value in [("names", "{0: 'wrong label'}"), ("end2end", "False"),

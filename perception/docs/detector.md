@@ -6,7 +6,7 @@ the exported model format and image preparation rules.
 
 ### Source File Guide
 
-The five files in `src/` implement the image-to-detections path:
+The following files in `src/` implement the image-to-detections path:
 
 - [`preprocess.hpp`](../src/preprocess.hpp) defines `PreparedImage`: an owning RGB
   float32 CHW tensor plus the scale, padding, original dimensions, and actual resized content size.
@@ -22,9 +22,17 @@ The five files in `src/` implement the image-to-detections path:
   coordinates, reconstructs instance masks, and draws boxes/class labels. It applies no additional NMS.
 - [`detect_image.cpp`](../src/detect_image.cpp) loads the model and image, connects
   preprocessing and inference, prints detections, and saves an annotated image.
+  An optional target argument prints the app-facing result from `makeAppResult`.
   Failures return a nonzero exit status.
+- [`app_result.hpp`](../src/app_result.hpp) and [`app_result.cpp`](../src/app_result.cpp)
+  map filtered detections and a requested target to the frontend's existing result
+  type. See the [adapter contract](app-result.md); distance remains unknown.
 
-CMake builds `preprocess.cpp` and `detector.cpp` into `perception_core`.
+CMake builds `preprocess.cpp`, `detector.cpp`, and `app_result.cpp` into `perception_core`.
+The library links OpenCV core/imgproc and ONNX Runtime. Image-file codecs belong
+to the demos and decoder test runner; camera/window modules belong to the camera demo.
+`SIGAIDA_BUILD_DEMOS=OFF` omits both desktop demos. `BUILD_TESTING=OFF` additionally
+omits test executables, leaving the reusable library as the only project target.
 `detect_image` links to that library. This code does not yet provide navigation
 instructions, distance estimation, or mask rendering. Instance masks are returned by the decoder.
 The separate `detect_camera.cpp` executable provides raw webcam preview using

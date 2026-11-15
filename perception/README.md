@@ -11,6 +11,15 @@ binary instance mask per detection; the demos currently still draw boxes and lab
 Mask rendering, distance estimation, and navigation instructions remain future work.
 Real-model mask parity and broader accuracy evaluation across the 15 target classes are pending.
 
+The callable [app result adapter](docs/app-result.md) maps filtered detections and a
+target class to the frontend's status/message/unknown-distance format. The image
+CLI can report this result with an optional target; the live iOS backend is not connected yet.
+
+For the tested dependency versions, Windows verification evidence, and remaining
+macOS/iOS build and camera-integration work, see the
+[Apple readiness and delivery report](docs/ios-readiness.md). Neither Apple platform
+has been verified for this perception pipeline.
+
 Commands below run from the **repository root**. The Windows workflow has been
 tested; the Linux examples target x86-64 Ubuntu/Debian and have not been run in
 this project. Bash examples refer to Linux, including a Linux environment in WSL.
@@ -199,15 +208,58 @@ After creating the Python environment from that guide, validate the model:
 ./perception/model-prep/.venv/bin/python perception/model-prep/inspect_onnx.py
 ```
 
+### Build only the reusable library
+
+Desktop demos are enabled by default. Set `SIGAIDA_BUILD_DEMOS=OFF` to omit
+`detect_image`, `detect_camera`, and their camera/window requirements. For a pure
+library build, also set `BUILD_TESTING=OFF`:
+
+```powershell
+# Use the x64 Developer PowerShell setup above. Keep the normal build intact.
+cmake -S perception -B perception/build/core-only -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release `
+  "-DCMAKE_TOOLCHAIN_FILE=$HOME/Developer/vcpkg/scripts/buildsystems/vcpkg.cmake" `
+  "-DVCPKG_INSTALLED_DIR=$PWD/perception/vcpkg_installed" `
+  -DVCPKG_TARGET_TRIPLET=x64-windows `
+  -DSIGAIDA_BUILD_DEMOS=OFF -DBUILD_TESTING=OFF
+cmake --build perception/build/core-only
+```
+
+This produces `perception/build/core-only/perception_core.lib` on Windows. CMake
+requests only OpenCV `core`/`imgproc` and ONNX Runtime for this configuration.
+Consumers still need the public headers and matching dependencies; the static
+library alone is not a self-contained deployment package.
+
+`SIGAIDA_BUILD_DEMOS` also selects the manifest's `desktop-demos` feature before
+vcpkg runs. This follows [vcpkg's feature selection mechanism](https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode).
+The base manifest retains JPEG/PNG support but no longer requests desktop GUI or
+capture features unconditionally. Existing dependency installations can contain
+more modules than this build requires.
+
+To keep model-independent tests without desktop demos, leave `BUILD_TESTING=ON`.
+Tests additionally require `imgcodecs`. Camera CLI checks and the optional Python
+parity check (which exercises both demos) are omitted in that configuration.
+Keep the normal desktop build for full real-model parity checks.
+
+The library-only build has been verified on Windows using installed dependencies
+(`VCPKG_MANIFEST_INSTALL=OFF` locally). Fresh dependency installation and iOS
+compilation are not verified by that check. This option prepares integration; it
+does not provide an iOS toolchain, camera conversion, or dependency package.
+
 ## 4. Run detection
 
 This section runs `detect_image` on a saved image for repeatable debugging and
 regression checks without a webcam. It prints detections and saves an annotated
 image. For live camera detection, go directly to section 5.
 
-The CLI takes `<model.onnx> <input-image> <output-image>`. The output directory
+The CLI takes `<model.onnx> <input-image> <output-image> [target]`. The output directory
 must exist. It prints class names/IDs, confidence, and `[x,y,width,height]` boxes
 in original-image pixels, and saves green boxes and labels on the image.
+
+Supply an optional target class to also print the app's `status`, `message`, and
+`distanceMeters`. For example, append `person` to either command below. Quote
+multiword targets, such as `"traffic cone"`. Distance remains `-1` (unknown).
+See the [adapter contract](docs/app-result.md) for status meanings and examples.
 
 ### Windows (PowerShell)
 
