@@ -53,9 +53,9 @@ See the main README for preview controls and manual camera checks.
    is applied to this end-to-end export.
 4. Subtract the actual left/top padding, divide by the letterbox scale, clip to
    the original image bounds, and discard empty boxes. Preserve fractional pixels.
-5. Return detections in model order and draw them with the configured 15-class
-   names. The C++ vocabulary must match [`model_config.py`](../model-prep/model_config.py); mismatched
-   model metadata is rejected instead of displaying incorrect labels.
+5. Return detections in model order and draw them with the configured 23-class
+   names. The C++ vocabulary must match [`model_config.py`](../model-prep/model_config.py).
+   The candidate build rejects model files with a different label order or count.
 
 The decoder combines each retained row's 32 coefficients with the prototype planes,
 upsamples only enough to remove the exact stored letterbox padding, and resizes float
@@ -89,10 +89,10 @@ and a non-end-to-end export before camera capture starts. The README lists manua
 checks for webcam frames, exit controls, failures, and timing; these require a
 physical camera and are not covered by the automated tests.
 
-These checks establish consistency on the tested inputs. They do not establish
-accuracy across all 15 classes or segmentation quality. Real-model mask parity remains
-pending; the optional parity test currently compares boxes, not masks. The separate PyTorch/ONNX
-comparison is documented in the [model preparation guide](../model-prep/README.md).
+These checks establish box consistency on the tested inputs. See the
+[candidate handoff](expanded-vocabulary.md) for real-photo detection results.
+Real-model mask parity and broader detection accuracy remain pending. The separate
+PyTorch/ONNX comparison is documented in the [model preparation guide](../model-prep/README.md).
 
 ## Development notes
 

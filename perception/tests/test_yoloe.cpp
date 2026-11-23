@@ -86,7 +86,9 @@ void unitTests() {
     rows[2] = -200;
     require(decode().size() == 1, "Degenerate clipped box retained");
     rows[2] = 1000;
-    rows[5] = 15;
+    rows[5] = 22;
+    require(decode()[0].classId == 22, "Last supported class was not decoded");
+    rows[5] = 23;
     rejects(decode, "Out-of-vocabulary class accepted");
     rows[5] = 1.5f;
     rejects(decode, "Fractional class accepted");

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from model_config import (
-    CHECKPOINT_NAME, CLASSES, EXPORT_SETTINGS, ONNX_NAME, VOCAB_NAME,
+    CHECKPOINT_NAME, CLASSES, EXPORT_SETTINGS, ONNX_NAME, TEXT_PROMPTS, VOCAB_NAME,
     check_ultralytics_version, models_parser, require_file, sha256_file, validate_classes,
 )
 
@@ -14,6 +14,7 @@ def write_manifest(output, checkpoint, vocab):
     manifest = output.with_suffix(".manifest.json")
     data = {
         "classes": list(CLASSES),
+        "text_prompts": list(TEXT_PROMPTS),
         "export_settings": EXPORT_SETTINGS,
         "versions": {name: version(name) for name in (
             "ultralytics", "onnx", "torch", "torchvision", "numpy", "onnxruntime",

@@ -8,15 +8,25 @@ from pathlib import Path
 # Constant values that would be reused later.
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 CHECKPOINT_NAME = "yoloe-26n-seg.pt"
-VOCAB_NAME = "sigaida_vocab.npz"
+VOCAB_NAME = "sigaida_vocab_v3.npz"
 ONNX_NAME = "yoloe-26n-seg.onnx"
 ULTRALYTICS_VERSION = "8.4.189"
 
 # Current classes being detected.
 CLASSES = (
     "person", "chair", "table", "door", "towel", "backpack", "stairs", "curb",
-    "pole", "bicycle", "car", "crosswalk", "trash can", "traffic cone", "elevator",
+    "pole", "bicycle", "car", "crosswalk", "trash can", "traffic cone", "elevator", 
+    "water bottle", "phone", "keys", "wallet", "mug", "eyeglasses", "shoes", "umbrella",
 )
+
+# Model prompts can differ from the stable class names returned to the app.
+TEXT_PROMPT_OVERRIDES = {
+    "phone": "cell phone",
+    "wallet": "leather wallet",
+    "eyeglasses": "reading glasses",
+    "shoes": "pair of shoes",
+}
+TEXT_PROMPTS = tuple(TEXT_PROMPT_OVERRIDES.get(label, label) for label in CLASSES)
 
 EXPORT_SETTINGS = {
     "format": "onnx", "imgsz": 640, "batch": 1, "dynamic": False,

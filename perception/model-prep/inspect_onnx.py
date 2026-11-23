@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from model_config import (
-    CHECKPOINT_NAME, CLASSES, EXPORT_SETTINGS, ONNX_NAME, ULTRALYTICS_VERSION,
+    CHECKPOINT_NAME, CLASSES, EXPORT_SETTINGS, ONNX_NAME, TEXT_PROMPTS, ULTRALYTICS_VERSION,
     VOCAB_NAME, models_parser,
     require_file, sha256_file, validate_classes,
 )
@@ -51,6 +51,8 @@ def validate_manifest(output, manifest):
         raise ValueError("Artifact manifest must be a JSON object")
     if data.get("classes") != list(CLASSES) or data.get("export_settings") != EXPORT_SETTINGS:
         raise ValueError("Artifact manifest differs from the configured vocabulary/export settings")
+    if data.get("text_prompts") != list(TEXT_PROMPTS):
+        raise ValueError("Artifact manifest differs from the configured text prompts")
     versions = data.get("versions")
     if not isinstance(versions, dict) or versions.get("ultralytics") != ULTRALYTICS_VERSION:
         raise ValueError("Artifact manifest has missing or unexpected exporter version")

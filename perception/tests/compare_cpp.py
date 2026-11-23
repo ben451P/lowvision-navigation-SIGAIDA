@@ -24,6 +24,7 @@ def main():
     parser.add_argument("--runner", required=True, type=Path)
     parser.add_argument("--cli", required=True, type=Path)
     parser.add_argument("--camera", required=True, type=Path)
+    parser.add_argument("--models-dir", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "model-prep"))
@@ -35,7 +36,7 @@ def main():
     import onnxruntime as ort
     from ultralytics.data.augment import LetterBox
 
-    model = root / "models" / ONNX_NAME
+    model = (args.models_dir or root / "models") / ONNX_NAME
     graph = onnx.load(str(model))
     onnx.checker.check_model(graph)
     validate_contract(graph)
@@ -90,7 +91,7 @@ def main():
             ("person", "found", "Person detected in the current image."),
             (" \tPeRsOn ", "found", "Person detected in the current image."),
             (missing, "searching", f"Searching for {missing}."),
-            ("water bottle", "unavailable", "Target is not supported by the current model."),
+            ("toaster", "unavailable", "Target is not supported by the current model."),
             (" \t", "invalidFrame", "Enter a target object."),
         ]:
             # Remove the previous output so a stale image cannot satisfy this check.

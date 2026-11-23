@@ -21,19 +21,23 @@ int main() {
     try {
         const Detection chair{{10, 20, 30, 40}, 0.9f, 1, {}};
         const Detection person{{1, 2, 3, 4}, 0.8f, 0, {}};
+        const Detection waterBottle{{10, 20, 30, 40}, 0.9f, 15, {}};
         expect(makeAppResult({person, chair}, "chair"), navigator::Status::found,
                "detected in the current image");
         expect(makeAppResult({chair}, " \tCHAIR\r\n"), navigator::Status::found, "Chair");
         expect(makeAppResult({person}, "chair"), navigator::Status::searching, "chair");
         expect(makeAppResult({}, "chair"), navigator::Status::searching, "chair");
-        expect(makeAppResult({chair}, "water bottle"), navigator::Status::unavailable,
-               "not supported");
+        expect(makeAppResult({waterBottle}, "water bottle"), navigator::Status::found,
+               "Water bottle detected in the current image.");
+        expect(makeAppResult({chair}, "water bottle"), navigator::Status::searching,
+               "Searching for water bottle.");
+        expect(makeAppResult({chair}, "toaster"), navigator::Status::unavailable, "not supported");
         expect(makeAppResult({}, " \t\n"), navigator::Status::invalidFrame, "target");
         auto bad = chair;
         bad.classId = -1;
         expect(makeAppResult({bad, chair}, "chair"), navigator::Status::invalidFrame, "Invalid");
-        expect(makeAppResult({bad}, "water bottle"), navigator::Status::invalidFrame, "Invalid");
-        bad.classId = 15;
+        expect(makeAppResult({bad}, "toaster"), navigator::Status::invalidFrame, "Invalid");
+        bad.classId = 23;
         expect(makeAppResult({chair, bad}, "chair"), navigator::Status::invalidFrame, "Invalid");
         for (float confidence : {std::numeric_limits<float>::quiet_NaN(), -0.1f, 1.1f}) {
             bad = chair;

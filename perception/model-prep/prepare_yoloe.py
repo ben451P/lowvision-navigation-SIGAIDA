@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from model_config import (
-    CHECKPOINT_NAME, CLASSES, VOCAB_NAME, check_ultralytics_version,
+    CHECKPOINT_NAME, CLASSES, TEXT_PROMPTS, VOCAB_NAME, check_ultralytics_version,
     models_parser, require_file, validate_classes,
 )
 
@@ -23,7 +23,8 @@ def main(argv=None):
     try:
         # The text encoder may download/cache assets relative to the working directory.
         os.chdir(models_dir)
-        model.set_classes(list(CLASSES))
+        embeddings = model.get_text_pe(list(TEXT_PROMPTS))
+        model.set_classes(list(CLASSES), embeddings)
     finally:
         os.chdir(original_dir)
     validate_classes(model.names)

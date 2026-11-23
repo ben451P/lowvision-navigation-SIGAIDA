@@ -9,7 +9,9 @@ webcam preview displays raw frames without loading a model. Live camera detectio
 uses the same detector for successive frames. The decoder also returns an original-size
 binary instance mask per detection; the demos currently still draw boxes and labels.
 Mask rendering, distance estimation, and navigation instructions remain future work.
-Real-model mask parity and broader accuracy evaluation across the 15 target classes are pending.
+Real-model mask parity and broader detection accuracy evaluation are pending.
+The [23-class candidate handoff](docs/expanded-vocabulary.md) records the tested
+Windows build, real-photo results, and why the previous model remains the delivery baseline.
 
 The callable [app result adapter](docs/app-result.md) maps filtered detections and a
 target class to the frontend's status/message/unknown-distance format. The image
@@ -188,11 +190,14 @@ command when updating dependencies so vcpkg installs the updated manifest.
 
 ## 3. Obtain and validate the model
 
-Place the matching `yoloe-26n-seg.onnx` and `yoloe-26n-seg.manifest.json` in
-`perception/models/`. Obtain them from your team's artifact storage or follow
-the [model preparation guide](model-prep/README.md) to export them. These files
-are ignored by Git and are not downloaded by the C++ build. Use the current
-15-class export; older six-class artifacts are incompatible.
+The current source requires the 23-class candidate export. Commands in this
+guide default to `perception/models/` for `yoloe-26n-seg.onnx` and its matching
+`yoloe-26n-seg.manifest.json`. If that directory holds the 15-class baseline,
+follow the [candidate handoff](docs/expanded-vocabulary.md) to keep the artifacts
+separate and pass the candidate path explicitly. The delivery baseline requires
+its earlier C++ build. The [model preparation guide](model-prep/README.md) explains
+how to export the model. Generated model files are ignored by Git, and the C++
+build uses only local artifacts.
 
 After creating the Python environment from that guide, validate the model:
 

@@ -4,7 +4,7 @@
 detector output into the frontend's existing `navigator::Result`. It does not run
 inference, change the model, select a confidence threshold, or reconstruct masks.
 
-It matches the frozen class names, ignoring ASCII case and surrounding whitespace:
+It matches the detector's configured class names, ignoring ASCII case and surrounding whitespace:
 
 - A matching class returns `found` and a message stating it was detected in the image.
 - A supported class without a match returns `searching`.
@@ -41,10 +41,14 @@ Run `ctest --test-dir perception/build -R app_result_contract --output-on-failur
 
 ## Run it on a real image
 
-From the repository root in PowerShell:
+From the repository root in PowerShell, use a matching candidate executable and
+ONNX. The build and model paths below are from the
+[23-class candidate handoff](expanded-vocabulary.md).
 
 ```powershell
-.\perception\build\detect_image.exe perception\models\yoloe-26n-seg.onnx perception\assets\original.png perception\build\app-detections.png person
+.\perception\build\vocab-23-win\detect_image.exe `
+  perception/build/model-23-v3/yoloe-26n-seg.onnx `
+  perception/assets/original.png perception/build/candidate-app-detections.png person
 ```
 
 This runs preprocessing, inference, decoding, and the adapter, and saves an
@@ -57,8 +61,10 @@ App result:
   distanceMeters: -1
 ```
 
-The frozen model detects a person in the supplied sample. Try `chair` to see
-`searching` on that same sample, or `"water bottle"` to see `unavailable`.
+The candidate detects a person in the supplied sample. Try `"water bottle"`
+to see `searching` on that sample, or `toaster` to see `unavailable`. The two
+water bottle photos in the handoff also returned `searching` because the model
+missed the bottles.
 An empty/whitespace target produces `invalidFrame`. Target lookup ignores ASCII
 case and surrounding whitespace. Without a target, the command retains its
 original detection-list/image behavior.

@@ -5,8 +5,8 @@ The C++ detector consumes the resulting fixed-contract export for box detection.
 
 ## Configuration and environment
 
-`model_config.py` is the single source of truth for the ordered vocabulary,
-artifact names, Ultralytics version, and export settings. The 15 class IDs are:
+`model_config.py` defines the ordered vocabulary, artifact names, Ultralytics
+version, and export settings. The 23 candidate class IDs are:
 
 0. person
 1. chair
@@ -23,10 +23,25 @@ artifact names, Ultralytics version, and export settings. The 15 class IDs are:
 12. trash can
 13. traffic cone
 14. elevator
+15. water bottle
+16. phone
+17. keys
+18. wallet
+19. mug
+20. eyeglasses
+21. shoes
+22. umbrella
 
-The first six IDs preserve the original mapping. Existing six-class embeddings
-and ONNX files must be regenerated; export and inspection deliberately reject
-them. Changing a label or its order also requires regeneration.
+IDs 0–14 preserve the previous model's mapping. Export and inspection require
+embeddings and ONNX artifacts generated from the configured vocabulary. Pair the
+23-class export with the matching C++ build. The [candidate handoff](../docs/expanded-vocabulary.md)
+records the photo checks and how to export to a separate directory.
+
+The preparation step can use different words to compute the embeddings while
+retaining these labels in the ONNX metadata. For example, the model uses the
+prompt `cell phone` and reports `phone` at ID 16. `TEXT_PROMPT_OVERRIDES` in
+`model_config.py` records those choices. Regenerate the vocabulary before
+export when you change a prompt.
 
 Run commands in this guide from `perception/model-prep/`.
 
@@ -79,7 +94,7 @@ python ./export_yoloe.py
 python ./inspect_onnx.py
 ```
 
-Preparation saves `sigaida_vocab.npz`. Export restores those embeddings, checks
+Preparation saves `sigaida_vocab_v3.npz`. Export restores those embeddings, checks
 the ordered labels and segmentation task, and uses these explicit settings:
 
 - ONNX opset 18, CPU, FP32 (`quantize=None`).
@@ -88,12 +103,15 @@ the ordered labels and segmentation task, and uses these explicit settings:
 - `simplify=False`.
 
 Export writes `yoloe-26n-seg.onnx` and
-`yoloe-26n-seg.manifest.json`. The manifest records class order, settings,
+`yoloe-26n-seg.manifest.json`. The manifest records class order, text prompts, settings,
 dependency versions, and SHA-256 hashes of the checkpoint, vocabulary, and ONNX.
 It identifies corresponding artifacts; it is not a publisher signature.
 
 Inspection runs the ONNX graph checker and enforces the input/output signature,
 opset/IR, task, exporter version, class mapping, and static NMS-free metadata.
+It checks that the manifest records the configured text prompts. The first
+23-class candidate's manifest predates that field, so run the current inspector
+against the revised export described in the handoff.
 It verifies the ONNX hash and the checkpoint/vocabulary hashes when those files
 are present. Ordinary deployment needs only ONNX and its manifest.
 
@@ -110,7 +128,7 @@ The contract checked by `inspect_onnx.py` is:
 - Input `images`: FP32 `[1, 3, 640, 640]`.
 - Output `output0`: FP32 `[1, 300, 38]`.
 - Output `output1`: FP32 `[1, 32, 160, 160]`.
-- Segmentation task, end-to-end output, and the 15 configured labels.
+- Segmentation task, end-to-end output, and the 23 configured labels.
 
 Preprocess an OpenCV BGR image as follows:
 
@@ -165,8 +183,8 @@ and scores (1e-4 absolute/relative tolerance). Empty reference detections fail.
 The reference uses the detection predictor so empty segmentation masks do not
 remove otherwise valid detections from only one side of the comparison.
 `--expect-class` optionally requires a known visible target. Both ONNX outputs
-must be finite. This tests export parity on one image, not general detection
-accuracy, all 15 classes, mask reconstruction, or C++ integration.
+must be finite. This checks box export parity on one image. General detection
+accuracy, mask reconstruction, and C++ integration have separate checks.
 
 Regression tests use temporary files and small synthetic ONNX graphs to check
 stale vocabularies, invalid contracts, replaced artifacts, import safety, and
@@ -174,10 +192,10 @@ missing-file checks under optimized Python. They do not load the real checkpoint
 
 ## C++ integration and artifact management
 
-The C++ detector now implements this letterbox preprocessing and two-output
-NMS-free contract for boxes. It checks the ordered vocabulary against its class
-labels and restores boxes to original-image coordinates. Mask reconstruction
-is not implemented. See the [C++ guide](../README.md) for CLI commands and the
+The C++ detector implements this letterbox preprocessing and two-output
+NMS-free contract. It checks the ordered vocabulary against its class labels,
+restores boxes to original-image coordinates, and reconstructs instance masks.
+See the [C++ guide](../README.md) for CLI commands and the
 optional C++/Python parity test. Run `inspect_onnx.py` before deployment to verify
 artifact hashes; the C++ runtime checks shapes and metadata but not file hashes.
 

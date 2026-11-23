@@ -83,8 +83,10 @@ cv::Mat reconstructMask(const float *coefficients, const float *prototypes,
 
 const std::vector<std::string> &yoloeClassNames() {
     static const std::vector<std::string> names{
-        "person", "chair",   "table", "door",      "towel",     "backpack",     "stairs",  "curb",
-        "pole",   "bicycle", "car",   "crosswalk", "trash can", "traffic cone", "elevator"};
+        "person",    "chair",        "table",      "door",         "towel",   "backpack",
+        "stairs",    "curb",         "pole",       "bicycle",      "car",     "crosswalk",
+        "trash can", "traffic cone", "elevator",   "water bottle", "phone",   "keys",
+        "wallet",    "mug",          "eyeglasses", "shoes",        "umbrella"};
     return names;
 }
 

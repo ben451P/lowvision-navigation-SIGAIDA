@@ -88,18 +88,26 @@ class ModelPrepTests(unittest.TestCase):
                     inspect.validate_contract(bad)
 
     def test_manifest_detects_replaced_model_and_vocabulary(self):
+        config = importlib.import_module("model_config")
         export = importlib.import_module("export_yoloe")
         inspect = importlib.import_module("inspect_onnx")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             checkpoint, vocab, output = (root / name for name in (
-                "yoloe-26n-seg.pt", "sigaida_vocab.npz", "yoloe-26n-seg.onnx"))
+                config.CHECKPOINT_NAME, config.VOCAB_NAME, config.ONNX_NAME))
             for path in (checkpoint, vocab, output):
                 path.write_bytes(path.suffix.encode())
             manifest = export.write_manifest(output, checkpoint, vocab)
             inspect.validate_manifest(output, manifest)
             data = json.loads(manifest.read_text())
-            self.assertEqual(data["classes"][-1], "elevator")
+            self.assertEqual(data["classes"][14], "elevator")
+            self.assertEqual(data["classes"][16], "phone")
+            self.assertEqual(data["text_prompts"][16], "cell phone")
+            old_prompts = {**data, "text_prompts": data["classes"]}
+            manifest.write_text(json.dumps(old_prompts))
+            with self.assertRaisesRegex(ValueError, "text prompts"):
+                inspect.validate_manifest(output, manifest)
+            manifest.write_text(json.dumps(data))
             vocab.write_bytes(b"different vocabulary")
             with self.assertRaisesRegex(ValueError, "hash"):
                 inspect.validate_manifest(output, manifest)
@@ -109,11 +117,12 @@ class ModelPrepTests(unittest.TestCase):
                 inspect.validate_manifest(output, manifest)
 
     def test_manifest_requires_all_source_hashes_and_valid_containers(self):
+        config = importlib.import_module("model_config")
         export = importlib.import_module("export_yoloe")
         inspect = importlib.import_module("inspect_onnx")
         with tempfile.TemporaryDirectory() as directory:
             paths = [Path(directory) / name for name in (
-                "yoloe-26n-seg.onnx", "yoloe-26n-seg.pt", "sigaida_vocab.npz")]
+                config.ONNX_NAME, config.CHECKPOINT_NAME, config.VOCAB_NAME)]
             for path in paths:
                 path.write_bytes(b"fixture")
             output, checkpoint, vocab = paths
