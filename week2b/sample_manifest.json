@@ -1,0 +1,605 @@
+{
+  "schema_version": "1.0",
+  "dataset": "COCO128",
+  "source_url": "https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip",
+  "archive_sha256": "61e5e3028863d8ffc3b81d6a514603954889f0edd5e4b44c4ce60b2da99aeb8e",
+  "selection": {
+    "method": "lexicographically first filenames based only on supplied ground-truth labels; union deduplicated",
+    "images_requested_per_target_class": 2,
+    "target_class_negative_controls": 4,
+    "prediction_based_selection": false
+  },
+  "target_classes": [
+    {
+      "class_id": 24,
+      "coco_class": "backpack",
+      "candidate_category": "portable_bag"
+    },
+    {
+      "class_id": 28,
+      "coco_class": "suitcase",
+      "candidate_category": "portable_bag"
+    },
+    {
+      "class_id": 56,
+      "coco_class": "chair",
+      "candidate_category": "chair_obstacle"
+    },
+    {
+      "class_id": 57,
+      "coco_class": "couch",
+      "candidate_category": "large_furniture"
+    },
+    {
+      "class_id": 60,
+      "coco_class": "dining table",
+      "candidate_category": "large_furniture"
+    }
+  ],
+  "limitations": [
+    "COCO128 contains COCO training images and may overlap the YOLO pretrained model's training data; this is an integration smoke test, not held-out generalization evidence.",
+    "Original YOLO labels are retained for the five target classes; crowded or overlapping objects may be ambiguous, and COCO128 text labels do not expose COCO iscrowd metadata.",
+    "Target-class-negative means no supplied annotation for these five classes, not a safe scene or an absence of physical hazards.",
+    "Ground truth describes objects, not path obstruction, collision risk, distance, warning correctness, or accessibility safety."
+  ],
+  "sample_count": 12,
+  "excluded_images": [
+    {
+      "filename": "000000000250.jpg",
+      "reason": "missing label file; excluded rather than assuming negative ground truth"
+    },
+    {
+      "filename": "000000000508.jpg",
+      "reason": "missing label file; excluded rather than assuming negative ground truth"
+    }
+  ],
+  "samples": [
+    {
+      "image_id": "000000000009",
+      "filename": "000000000009.jpg",
+      "image_path": "data/coco128/images/train2017/000000000009.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000009.txt",
+      "image_sha256": "3b0bb6bebad60a3329f1e3484434872e86998aeb7750d779b308e4a064868c2c",
+      "label_sha256": "91e0c22ffeffd27ae1c176c38fc534ff4de980c20fafb32922f01dcd407b920e",
+      "width": 640,
+      "height": 480,
+      "selection_reasons": [
+        "first 4 sorted available images with no annotated target class"
+      ],
+      "target_class_negative": true,
+      "annotations": []
+    },
+    {
+      "image_id": "000000000025",
+      "filename": "000000000025.jpg",
+      "image_path": "data/coco128/images/train2017/000000000025.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000025.txt",
+      "image_sha256": "9f016b98f31e4fe826910e56ee39fa0c2889f48d38cc5f4f6b6421c8c5fc7214",
+      "label_sha256": "73e4d0a58416a5814ad3e9d58b6927b3a4898c5a4fa18341d333261ddb215b86",
+      "width": 640,
+      "height": 426,
+      "selection_reasons": [
+        "first 4 sorted available images with no annotated target class"
+      ],
+      "target_class_negative": true,
+      "annotations": []
+    },
+    {
+      "image_id": "000000000030",
+      "filename": "000000000030.jpg",
+      "image_path": "data/coco128/images/train2017/000000000030.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000030.txt",
+      "image_sha256": "4ec415419155289eefffa7a620ed77bdeee94f477225e87ceaa00cb5f2515fe7",
+      "label_sha256": "1defb5823f183ade62575a6b4398f2609a4d9cabd428147c887b95e610a831d9",
+      "width": 640,
+      "height": 428,
+      "selection_reasons": [
+        "first 4 sorted available images with no annotated target class"
+      ],
+      "target_class_negative": true,
+      "annotations": []
+    },
+    {
+      "image_id": "000000000034",
+      "filename": "000000000034.jpg",
+      "image_path": "data/coco128/images/train2017/000000000034.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000034.txt",
+      "image_sha256": "0e67e637241ac2fbf132aa2b6cc9775b474b520e1c9a99dbef377063a5a48b85",
+      "label_sha256": "252857cf07883c38308b12ec978323222813ffd0fb9a98bbfe350b44ee1a62e7",
+      "width": 640,
+      "height": 425,
+      "selection_reasons": [
+        "first 4 sorted available images with no annotated target class"
+      ],
+      "target_class_negative": true,
+      "annotations": []
+    },
+    {
+      "image_id": "000000000110",
+      "filename": "000000000110.jpg",
+      "image_path": "data/coco128/images/train2017/000000000110.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000110.txt",
+      "image_sha256": "39d967c7856965853e90b9283db4a6895a034eb17fe0c84581d17af4a59edcf2",
+      "label_sha256": "8917566c35579696069f1f89f5997e69b80964d1fb6d76ac5562e166025073d5",
+      "width": 640,
+      "height": 480,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 56 (chair)",
+        "first 2 sorted available images containing class 60 (dining table)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.293922,
+            0.361479,
+            0.155406,
+            0.166667
+          ],
+          "bbox_xyxy_px": [
+            138.38016,
+            133.50984,
+            237.84,
+            213.51
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.44668,
+            0.410333,
+            0.130984,
+            0.247292
+          ],
+          "bbox_xyxy_px": [
+            243.96032,
+            137.60976,
+            327.79008,
+            256.30992
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.29882,
+            0.235885,
+            0.225172,
+            0.158021
+          ],
+          "bbox_xyxy_px": [
+            119.18976,
+            75.29976,
+            263.29984,
+            151.14984
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.0354844,
+            0.455885,
+            0.0700937,
+            0.352854
+          ],
+          "bbox_xyxy_px": [
+            0.280032,
+            134.13984,
+            45.14,
+            303.50976
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.664039,
+            0.177365,
+            0.0357656,
+            0.0266458
+          ],
+          "bbox_xyxy_px": [
+            413.539968,
+            78.740208,
+            436.429952,
+            91.530192
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.956766,
+            0.246594,
+            0.0864688,
+            0.0742708
+          ],
+          "bbox_xyxy_px": [
+            584.660224,
+            100.540128,
+            640.000256,
+            136.190112
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.502242,
+            0.893083,
+            0.994641,
+            0.213833
+          ],
+          "bbox_xyxy_px": [
+            3.14976,
+            377.35992,
+            639.72,
+            479.99976
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000113",
+      "filename": "000000000113.jpg",
+      "image_path": "data/coco128/images/train2017/000000000113.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000113.txt",
+      "image_sha256": "51d5f657eacbc0f37f0d847f903abc90bb33479fa0459fdc64ebbeb5cac34d99",
+      "label_sha256": "7a7baa430d67af6afed3fd56818ae8b2acaad09b64e5b6737f9f08e58d0488ac",
+      "width": 416,
+      "height": 640,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 56 (chair)",
+        "first 2 sorted available images containing class 60 (dining table)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.409675,
+            0.645094,
+            0.376851,
+            0.098875
+          ],
+          "bbox_xyxy_px": [
+            92.039792,
+            381.22016,
+            248.809808,
+            444.50016
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "bbox_normalized_cxcywh": [
+            0.112825,
+            0.950797,
+            0.17262,
+            0.0967812
+          ],
+          "bbox_xyxy_px": [
+            11.03024,
+            577.540096,
+            82.84016,
+            639.480064
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.523293,
+            0.806984,
+            0.953413,
+            0.386031
+          ],
+          "bbox_xyxy_px": [
+            19.379984,
+            392.93984,
+            415.999792,
+            639.99968
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000241",
+      "filename": "000000000241.jpg",
+      "image_path": "data/coco128/images/train2017/000000000241.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000241.txt",
+      "image_sha256": "14007b87745069ed85c6412dffc8ad11a22de98d5f5c9ae896523e12622961c5",
+      "label_sha256": "3bf2163153e32efc97174426d2a27efb2ffb896f197543c9714b9f69b1ef5d57",
+      "width": 480,
+      "height": 640,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 57 (couch)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.825125,
+            0.623328,
+            0.348333,
+            0.462531
+          ],
+          "bbox_xyxy_px": [
+            312.46008,
+            250.92,
+            479.65992,
+            546.93984
+          ]
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.149771,
+            0.638133,
+            0.298167,
+            0.406922
+          ],
+          "bbox_xyxy_px": [
+            0.33,
+            278.19008,
+            143.45016,
+            538.62016
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000257",
+      "filename": "000000000257.jpg",
+      "image_path": "data/coco128/images/train2017/000000000257.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000257.txt",
+      "image_sha256": "ae711135026cbd548fa1e04edc0ee96bce57162587e0238e7f76b4dc46cf4208",
+      "label_sha256": "abbf770f4a6d352b42f7d68df21ccd639ce9f86630011558837484f695e2b0cb",
+      "width": 640,
+      "height": 480,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 24 (backpack)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.314625,
+            0.812406,
+            0.07875,
+            0.115604
+          ],
+          "bbox_xyxy_px": [
+            176.16,
+            362.20992,
+            226.56,
+            417.69984
+          ]
+        },
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.334562,
+            0.730542,
+            0.0176563,
+            0.0407917
+          ],
+          "bbox_xyxy_px": [
+            208.469664,
+            340.870152,
+            219.769696,
+            360.450168
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000260",
+      "filename": "000000000260.jpg",
+      "image_path": "data/coco128/images/train2017/000000000260.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000260.txt",
+      "image_sha256": "f70992bbd14794773e27801c4cf4ba34ca4f453eb2efded62c2a558c40e3885b",
+      "label_sha256": "d323085c99c61db9914594cab8be6f2402941538e44f7a35a4732aaf6332741a",
+      "width": 500,
+      "height": 333,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 28 (suitcase)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.70801,
+            0.78985,
+            0.0869,
+            0.185345
+          ],
+          "bbox_xyxy_px": [
+            332.28,
+            232.160108,
+            375.73,
+            293.879993
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.77623,
+            0.774324,
+            0.0567,
+            0.209369
+          ],
+          "bbox_xyxy_px": [
+            373.94,
+            222.989954,
+            402.29,
+            292.709831
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.73022,
+            0.677327,
+            0.12156,
+            0.12
+          ],
+          "bbox_xyxy_px": [
+            334.72,
+            205.569891,
+            395.5,
+            245.529891
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000328",
+      "filename": "000000000328.jpg",
+      "image_path": "data/coco128/images/train2017/000000000328.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000328.txt",
+      "image_sha256": "8ba0ed80d34589221b1243e0764471d91716b3a267827cb37ecfc3cfae52cc90",
+      "label_sha256": "f02f25fa129d20aaf41cf427bd498b452a64bab8782ba83f874a1df114e0bb43",
+      "width": 640,
+      "height": 491,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 24 (backpack)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.112117,
+            0.430092,
+            0.186641,
+            0.162179
+          ],
+          "bbox_xyxy_px": [
+            12.02976,
+            171.360228,
+            131.48,
+            250.990116
+          ]
+        },
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.143891,
+            0.376314,
+            0.13325,
+            0.0974338
+          ],
+          "bbox_xyxy_px": [
+            49.45024,
+            160.850176,
+            134.73024,
+            208.690172
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000384",
+      "filename": "000000000384.jpg",
+      "image_path": "data/coco128/images/train2017/000000000384.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000384.txt",
+      "image_sha256": "dfbae064fadcaa79bd319410903bc92052349472115e2d515e0ecf3c944d1048",
+      "label_sha256": "9df3d9550a4c82c46ab1ee5c7e2424ca90083abb4dc02215202d2fc4dcb14d5c",
+      "width": 446,
+      "height": 640,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 57 (couch)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "bbox_normalized_cxcywh": [
+            0.204596,
+            0.826305,
+            0.409193,
+            0.341047
+          ],
+          "bbox_xyxy_px": [
+            -0.000223,
+            419.70016,
+            182.499855,
+            637.97024
+          ]
+        }
+      ]
+    },
+    {
+      "image_id": "000000000572",
+      "filename": "000000000572.jpg",
+      "image_path": "data/coco128/images/train2017/000000000572.jpg",
+      "label_path": "data/coco128/labels/train2017/000000000572.txt",
+      "image_sha256": "b779e782a66c196373580de6ede5c4faacabf05fb521eab8df4d11b71d8d2770",
+      "label_sha256": "c114522199a8a699aa4ac978e0a6b7ece25de867ab88832a0f1ad62737a052f2",
+      "width": 427,
+      "height": 640,
+      "selection_reasons": [
+        "first 2 sorted available images containing class 28 (suitcase)"
+      ],
+      "target_class_negative": false,
+      "annotations": [
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "bbox_normalized_cxcywh": [
+            0.838735,
+            0.765313,
+            0.322529,
+            0.346531
+          ],
+          "bbox_xyxy_px": [
+            289.279903,
+            378.9104,
+            426.999787,
+            600.69024
+          ]
+        }
+      ]
+    }
+  ]
+}

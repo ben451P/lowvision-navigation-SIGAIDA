@@ -1,0 +1,5 @@
+ultralytics==8.3.246
+opencv-python>=4.10,<6
+numpy>=1.26,<3
+torch>=2.5,<3
+torchvision>=0.20,<1

@@ -1,0 +1,3048 @@
+{
+  "metadata": {
+    "schema_version": "1.0",
+    "generated_at_utc": "2026-10-06T02:09:55.956549+00:00",
+    "model": {
+      "path": "C:\\Users\\caden\\Documents\\ChatGPT\\SIGAIDA\\week2b\\models\\yolo11n.pt",
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "family": "YOLO11n pretrained",
+      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
+      "official_asset_checksum_verified": true
+    },
+    "manifest_sha256": "ae8a92da7b0b33e42b3a1c2e8b309c3f3fd9a66ef6362a017ee9bc0acf49d607",
+    "source": "COCO128 deterministic smoke-test subset",
+    "dataset_provenance": {
+      "source_url": "https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip",
+      "archive_sha256": "61e5e3028863d8ffc3b81d6a514603954889f0edd5e4b44c4ce60b2da99aeb8e"
+    },
+    "versions": {
+      "python": "3.12.4",
+      "torch": "2.14.1+cpu",
+      "ultralytics": "8.3.246",
+      "opencv": "5.0.0",
+      "numpy": "2.5.2"
+    },
+    "hardware": {
+      "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "cpu_count_logical": 28,
+      "torch_threads": 4,
+      "torch_interop_threads": 4,
+      "opencv_threads": 4
+    },
+    "settings": {
+      "device": "cpu",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.7,
+      "rect": false,
+      "verbose": false,
+      "augment": false,
+      "max_det": 300,
+      "random_seed": 0,
+      "threads_requested": 4,
+      "cold_predictor_initialization_passes": 1,
+      "warmup_passes": 5,
+      "repeats_per_image": 3,
+      "match_iou": 0.5,
+      "attention_proxy": true,
+      "include_all_object_detections": true
+    },
+    "candidate_schema": {
+      "class_id": "Zero-based YOLO COCO class index; differs from the original COCO dataset category_id numbering.",
+      "hazard_candidates": "Object detections in five chosen COCO classes, mapped to application candidate categories; no confirmed physical hazard or warning is inferred.",
+      "bbox_xyxy_px": "Continuous pixel coordinates [left, top, right, bottom] in the original image; not the resized model tensor.",
+      "bbox_normalized_xyxy": "The same corners divided by original width and height.",
+      "image_direction": "Bounding-box center in left/center/right horizontal image thirds; not a measured world bearing.",
+      "distance_m": "Always null: this monocular pretrained detector has no calibrated metric depth.",
+      "attention_proxy": "Optional intersection with normalized [0.25, 0.55, 0.75, 1.0] lower-center rectangle; only 2D attention, not evidence of path obstruction or danger."
+    },
+    "limitations": [
+      "COCO128 contains COCO training images and may overlap the YOLO pretrained model's training data; this is an integration smoke test, not held-out generalization evidence.",
+      "Original YOLO labels are retained for the five target classes; crowded or overlapping objects may be ambiguous, and COCO128 text labels do not expose COCO iscrowd metadata.",
+      "Target-class-negative means no supplied annotation for these five classes, not a safe scene or an absence of physical hazards.",
+      "Ground truth describes objects, not path obstruction, collision risk, distance, warning correctness, or accessibility safety."
+    ]
+  },
+  "images": [
+    {
+      "image_id": "000000000009",
+      "filename": "000000000009.jpg",
+      "image_sha256": "3b0bb6bebad60a3329f1e3484434872e86998aeb7750d779b308e4a064868c2c",
+      "width": 640,
+      "height": 480,
+      "candidate_count": 0,
+      "hazard_candidates": [],
+      "all_object_detections": [
+        {
+          "class_id": 45,
+          "coco_class": "bowl",
+          "confidence": 0.929451,
+          "bbox_xyxy_px": [
+            308.928772,
+            0.694489,
+            630.349976,
+            236.781219
+          ],
+          "bbox_normalized_xyxy": [
+            0.482701,
+            0.001447,
+            0.984922,
+            0.493294
+          ]
+        },
+        {
+          "class_id": 50,
+          "coco_class": "broccoli",
+          "confidence": 0.840735,
+          "bbox_xyxy_px": [
+            254.986694,
+            229.577637,
+            567.546265,
+            476.031128
+          ],
+          "bbox_normalized_xyxy": [
+            0.398417,
+            0.478287,
+            0.886791,
+            0.991732
+          ]
+        },
+        {
+          "class_id": 45,
+          "coco_class": "bowl",
+          "confidence": 0.778409,
+          "bbox_xyxy_px": [
+            0.077271,
+            189.572327,
+            637.438721,
+            474.4198
+          ],
+          "bbox_normalized_xyxy": [
+            0.000121,
+            0.394942,
+            0.995998,
+            0.988375
+          ]
+        },
+        {
+          "class_id": 45,
+          "coco_class": "bowl",
+          "confidence": 0.616791,
+          "bbox_xyxy_px": [
+            0.958496,
+            7.74646,
+            433.041351,
+            393.406189
+          ],
+          "bbox_normalized_xyxy": [
+            0.001498,
+            0.016138,
+            0.676627,
+            0.819596
+          ]
+        },
+        {
+          "class_id": 50,
+          "coco_class": "broccoli",
+          "confidence": 0.373613,
+          "bbox_xyxy_px": [
+            328.088104,
+            410.013977,
+            427.521759,
+            479.580139
+          ],
+          "bbox_normalized_xyxy": [
+            0.512638,
+            0.854196,
+            0.668003,
+            0.999125
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 0
+        },
+        "matches": [],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": true
+    },
+    {
+      "image_id": "000000000025",
+      "filename": "000000000025.jpg",
+      "image_sha256": "9f016b98f31e4fe826910e56ee39fa0c2889f48d38cc5f4f6b6421c8c5fc7214",
+      "width": 640,
+      "height": 426,
+      "candidate_count": 0,
+      "hazard_candidates": [],
+      "all_object_detections": [
+        {
+          "class_id": 23,
+          "coco_class": "giraffe",
+          "confidence": 0.876555,
+          "bbox_xyxy_px": [
+            368.5755,
+            63.664917,
+            601.696594,
+            357.992126
+          ],
+          "bbox_normalized_xyxy": [
+            0.575899,
+            0.149448,
+            0.940151,
+            0.840357
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 0
+        },
+        "matches": [],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": true
+    },
+    {
+      "image_id": "000000000030",
+      "filename": "000000000030.jpg",
+      "image_sha256": "4ec415419155289eefffa7a620ed77bdeee94f477225e87ceaa00cb5f2515fe7",
+      "width": 640,
+      "height": 428,
+      "candidate_count": 0,
+      "hazard_candidates": [],
+      "all_object_detections": [
+        {
+          "class_id": 75,
+          "coco_class": "vase",
+          "confidence": 0.907717,
+          "bbox_xyxy_px": [
+            237.795181,
+            155.961121,
+            407.947632,
+            350.743835
+          ],
+          "bbox_normalized_xyxy": [
+            0.371555,
+            0.364395,
+            0.637418,
+            0.819495
+          ]
+        },
+        {
+          "class_id": 58,
+          "coco_class": "potted plant",
+          "confidence": 0.644452,
+          "bbox_xyxy_px": [
+            203.357986,
+            32.186523,
+            459.871765,
+            350.273499
+          ],
+          "bbox_normalized_xyxy": [
+            0.317747,
+            0.075202,
+            0.71855,
+            0.818396
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 0
+        },
+        "matches": [],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": true
+    },
+    {
+      "image_id": "000000000034",
+      "filename": "000000000034.jpg",
+      "image_sha256": "0e67e637241ac2fbf132aa2b6cc9775b474b520e1c9a99dbef377063a5a48b85",
+      "width": 640,
+      "height": 425,
+      "candidate_count": 0,
+      "hazard_candidates": [],
+      "all_object_detections": [
+        {
+          "class_id": 22,
+          "coco_class": "zebra",
+          "confidence": 0.952352,
+          "bbox_xyxy_px": [
+            1.084961,
+            22.690186,
+            441.20932,
+            402.417603
+          ],
+          "bbox_normalized_xyxy": [
+            0.001695,
+            0.053389,
+            0.68939,
+            0.946865
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 0
+        },
+        "matches": [],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": true
+    },
+    {
+      "image_id": "000000000110",
+      "filename": "000000000110.jpg",
+      "image_sha256": "39d967c7856965853e90b9283db4a6895a034eb17fe0c84581d17af4a59edcf2",
+      "width": 640,
+      "height": 480,
+      "candidate_count": 4,
+      "hazard_candidates": [
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "confidence": 0.380949,
+          "bbox_xyxy_px": [
+            241.334412,
+            134.487183,
+            301.043396,
+            188.923706
+          ],
+          "bbox_normalized_xyxy": [
+            0.377085,
+            0.280182,
+            0.47038,
+            0.393591
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "confidence": 0.37952,
+          "bbox_xyxy_px": [
+            116.315948,
+            73.795532,
+            260.115143,
+            134.353424
+          ],
+          "bbox_normalized_xyxy": [
+            0.181744,
+            0.153741,
+            0.40643,
+            0.279903
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "confidence": 0.33955,
+          "bbox_xyxy_px": [
+            1.349548,
+            391.484314,
+            619.332153,
+            475.002869
+          ],
+          "bbox_normalized_xyxy": [
+            0.002109,
+            0.815592,
+            0.967706,
+            0.989589
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.517814,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "confidence": 0.327456,
+          "bbox_xyxy_px": [
+            145.268433,
+            90.728058,
+            258.367371,
+            132.173737
+          ],
+          "bbox_normalized_xyxy": [
+            0.226982,
+            0.189017,
+            0.403699,
+            0.275362
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.936254,
+          "bbox_xyxy_px": [
+            0.288177,
+            127.51033,
+            250.685898,
+            414.76239
+          ],
+          "bbox_normalized_xyxy": [
+            0.00045,
+            0.265647,
+            0.391697,
+            0.864088
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.935066,
+          "bbox_xyxy_px": [
+            210.344177,
+            0.645935,
+            639.059814,
+            471.486023
+          ],
+          "bbox_normalized_xyxy": [
+            0.328663,
+            0.001346,
+            0.998531,
+            0.982263
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.818616,
+          "bbox_xyxy_px": [
+            342.105469,
+            0.828003,
+            413.122559,
+            93.212311
+          ],
+          "bbox_normalized_xyxy": [
+            0.53454,
+            0.001725,
+            0.645504,
+            0.194192
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.81478,
+          "bbox_xyxy_px": [
+            251.781006,
+            1.363533,
+            380.025696,
+            138.767334
+          ],
+          "bbox_normalized_xyxy": [
+            0.393408,
+            0.002841,
+            0.59379,
+            0.289099
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.78488,
+          "bbox_xyxy_px": [
+            0.117203,
+            3.154564,
+            129.215729,
+            169.223969
+          ],
+          "bbox_normalized_xyxy": [
+            0.000183,
+            0.006572,
+            0.2019,
+            0.35255
+          ]
+        },
+        {
+          "class_id": 53,
+          "coco_class": "pizza",
+          "confidence": 0.73904,
+          "bbox_xyxy_px": [
+            132.642029,
+            385.314209,
+            474.530212,
+            476.666504
+          ],
+          "bbox_normalized_xyxy": [
+            0.207253,
+            0.802738,
+            0.741453,
+            0.993055
+          ]
+        },
+        {
+          "class_id": 53,
+          "coco_class": "pizza",
+          "confidence": 0.419602,
+          "bbox_xyxy_px": [
+            294.475891,
+            415.431183,
+            475.208191,
+            478.688721
+          ],
+          "bbox_normalized_xyxy": [
+            0.460119,
+            0.865482,
+            0.742513,
+            0.997268
+          ]
+        },
+        {
+          "class_id": 41,
+          "coco_class": "cup",
+          "confidence": 0.40342,
+          "bbox_xyxy_px": [
+            185.48732,
+            78.886871,
+            203.904526,
+            97.197968
+          ],
+          "bbox_normalized_xyxy": [
+            0.289824,
+            0.164348,
+            0.318601,
+            0.202496
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "confidence": 0.380949,
+          "bbox_xyxy_px": [
+            241.334412,
+            134.487183,
+            301.043396,
+            188.923706
+          ],
+          "bbox_normalized_xyxy": [
+            0.377085,
+            0.280182,
+            0.47038,
+            0.393591
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.37957,
+          "bbox_xyxy_px": [
+            224.06369,
+            0.824539,
+            275.587311,
+            83.252579
+          ],
+          "bbox_normalized_xyxy": [
+            0.3501,
+            0.001718,
+            0.430605,
+            0.173443
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "confidence": 0.37952,
+          "bbox_xyxy_px": [
+            116.315948,
+            73.795532,
+            260.115143,
+            134.353424
+          ],
+          "bbox_normalized_xyxy": [
+            0.181744,
+            0.153741,
+            0.40643,
+            0.279903
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.3614,
+          "bbox_xyxy_px": [
+            402.315247,
+            0.839523,
+            441.093933,
+            85.650665
+          ],
+          "bbox_normalized_xyxy": [
+            0.628618,
+            0.001749,
+            0.689209,
+            0.178439
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.360125,
+          "bbox_xyxy_px": [
+            144.689056,
+            1.379166,
+            214.940216,
+            74.173065
+          ],
+          "bbox_normalized_xyxy": [
+            0.226077,
+            0.002873,
+            0.335844,
+            0.154527
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "confidence": 0.33955,
+          "bbox_xyxy_px": [
+            1.349548,
+            391.484314,
+            619.332153,
+            475.002869
+          ],
+          "bbox_normalized_xyxy": [
+            0.002109,
+            0.815592,
+            0.967706,
+            0.989589
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "confidence": 0.327456,
+          "bbox_xyxy_px": [
+            145.268433,
+            90.728058,
+            258.367371,
+            132.173737
+          ],
+          "bbox_normalized_xyxy": [
+            0.226982,
+            0.189017,
+            0.403699,
+            0.275362
+          ]
+        },
+        {
+          "class_id": 53,
+          "coco_class": "pizza",
+          "confidence": 0.311163,
+          "bbox_xyxy_px": [
+            133.108459,
+            384.202209,
+            353.63382,
+            476.123108
+          ],
+          "bbox_normalized_xyxy": [
+            0.207982,
+            0.800421,
+            0.552553,
+            0.991923
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.30772,
+          "bbox_xyxy_px": [
+            201.044067,
+            0.373062,
+            275.165039,
+            85.537125
+          ],
+          "bbox_normalized_xyxy": [
+            0.314131,
+            0.000777,
+            0.429945,
+            0.178202
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 4,
+            "ground_truth_count": 4
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1,
+            "ground_truth_count": 3
+          }
+        },
+        "overall": {
+          "tp": 2,
+          "fp": 2,
+          "fn": 5,
+          "ground_truth_count": 7
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 56,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          },
+          {
+            "prediction_index": 1,
+            "class_id": 60,
+            "outcome": "TP",
+            "ground_truth_index": 2,
+            "matched_iou": 0.735383
+          },
+          {
+            "prediction_index": 2,
+            "class_id": 60,
+            "outcome": "TP",
+            "ground_truth_index": 6,
+            "matched_iou": 0.785836
+          },
+          {
+            "prediction_index": 3,
+            "class_id": 60,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          }
+        ],
+        "unmatched_annotations": [
+          {
+            "ground_truth_index": 0,
+            "class_id": 56,
+            "outcome": "FN"
+          },
+          {
+            "ground_truth_index": 1,
+            "class_id": 56,
+            "outcome": "FN"
+          },
+          {
+            "ground_truth_index": 3,
+            "class_id": 56,
+            "outcome": "FN"
+          },
+          {
+            "ground_truth_index": 4,
+            "class_id": 56,
+            "outcome": "FN"
+          },
+          {
+            "ground_truth_index": 5,
+            "class_id": 60,
+            "outcome": "FN"
+          }
+        ]
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000113",
+      "filename": "000000000113.jpg",
+      "image_sha256": "51d5f657eacbc0f37f0d847f903abc90bb33479fa0459fdc64ebbeb5cac34d99",
+      "width": 416,
+      "height": 640,
+      "candidate_count": 3,
+      "hazard_candidates": [
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "candidate_category": "large_furniture",
+          "confidence": 0.875624,
+          "bbox_xyxy_px": [
+            24.528397,
+            387.991302,
+            414.780212,
+            639.167847
+          ],
+          "bbox_normalized_xyxy": [
+            0.058962,
+            0.606236,
+            0.997068,
+            0.9987
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.532989,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "confidence": 0.639998,
+          "bbox_xyxy_px": [
+            84.386108,
+            379.914307,
+            250.314941,
+            447.230103
+          ],
+          "bbox_normalized_xyxy": [
+            0.202851,
+            0.593616,
+            0.601719,
+            0.698797
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.881793,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "candidate_category": "chair_obstacle",
+          "confidence": 0.359754,
+          "bbox_xyxy_px": [
+            13.54863,
+            577.882446,
+            85.655289,
+            639.745728
+          ],
+          "bbox_normalized_xyxy": [
+            0.032569,
+            0.902941,
+            0.205902,
+            0.999603
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.898015,
+          "bbox_xyxy_px": [
+            146.139709,
+            55.262238,
+            340.957336,
+            411.615326
+          ],
+          "bbox_normalized_xyxy": [
+            0.351297,
+            0.086347,
+            0.819609,
+            0.643149
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.888413,
+          "bbox_xyxy_px": [
+            3.218811,
+            34.499817,
+            158.594788,
+            478.576477
+          ],
+          "bbox_normalized_xyxy": [
+            0.007738,
+            0.053906,
+            0.381237,
+            0.747776
+          ]
+        },
+        {
+          "class_id": 60,
+          "coco_class": "dining table",
+          "confidence": 0.875624,
+          "bbox_xyxy_px": [
+            24.528397,
+            387.991302,
+            414.780212,
+            639.167847
+          ],
+          "bbox_normalized_xyxy": [
+            0.058962,
+            0.606236,
+            0.997068,
+            0.9987
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.848169,
+          "bbox_xyxy_px": [
+            341.999146,
+            99.252869,
+            416.0,
+            434.896301
+          ],
+          "bbox_normalized_xyxy": [
+            0.822113,
+            0.155083,
+            1.0,
+            0.679525
+          ]
+        },
+        {
+          "class_id": 41,
+          "coco_class": "cup",
+          "confidence": 0.805774,
+          "bbox_xyxy_px": [
+            80.283234,
+            459.690186,
+            123.178894,
+            512.816406
+          ],
+          "bbox_normalized_xyxy": [
+            0.192989,
+            0.718266,
+            0.296103,
+            0.801276
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "confidence": 0.639998,
+          "bbox_xyxy_px": [
+            84.386108,
+            379.914307,
+            250.314941,
+            447.230103
+          ],
+          "bbox_normalized_xyxy": [
+            0.202851,
+            0.593616,
+            0.601719,
+            0.698797
+          ]
+        },
+        {
+          "class_id": 55,
+          "coco_class": "cake",
+          "confidence": 0.632867,
+          "bbox_xyxy_px": [
+            157.855957,
+            430.811401,
+            395.382446,
+            551.518188
+          ],
+          "bbox_normalized_xyxy": [
+            0.379461,
+            0.673143,
+            0.950439,
+            0.861747
+          ]
+        },
+        {
+          "class_id": 43,
+          "coco_class": "knife",
+          "confidence": 0.610838,
+          "bbox_xyxy_px": [
+            252.97113,
+            363.554382,
+            291.253479,
+            435.966614
+          ],
+          "bbox_normalized_xyxy": [
+            0.608104,
+            0.568054,
+            0.700129,
+            0.681198
+          ]
+        },
+        {
+          "class_id": 45,
+          "coco_class": "bowl",
+          "confidence": 0.503634,
+          "bbox_xyxy_px": [
+            290.219818,
+            402.520752,
+            360.720123,
+            441.551514
+          ],
+          "bbox_normalized_xyxy": [
+            0.697644,
+            0.628939,
+            0.867116,
+            0.689924
+          ]
+        },
+        {
+          "class_id": 43,
+          "coco_class": "knife",
+          "confidence": 0.403581,
+          "bbox_xyxy_px": [
+            252.380493,
+            365.683655,
+            300.839294,
+            447.203064
+          ],
+          "bbox_normalized_xyxy": [
+            0.606684,
+            0.571381,
+            0.723171,
+            0.698755
+          ]
+        },
+        {
+          "class_id": 56,
+          "coco_class": "chair",
+          "confidence": 0.359754,
+          "bbox_xyxy_px": [
+            13.54863,
+            577.882446,
+            85.655289,
+            639.745728
+          ],
+          "bbox_normalized_xyxy": [
+            0.032569,
+            0.902941,
+            0.205902,
+            0.999603
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 2
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 1
+          }
+        },
+        "overall": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 3
+        },
+        "matches": [
+          {
+            "prediction_index": 1,
+            "class_id": 56,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.888159
+          },
+          {
+            "prediction_index": 2,
+            "class_id": 56,
+            "outcome": "TP",
+            "ground_truth_index": 1,
+            "matched_iou": 0.919777
+          },
+          {
+            "prediction_index": 0,
+            "class_id": 60,
+            "outcome": "TP",
+            "ground_truth_index": 2,
+            "matched_iou": 0.961679
+          }
+        ],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000241",
+      "filename": "000000000241.jpg",
+      "image_sha256": "14007b87745069ed85c6412dffc8ad11a22de98d5f5c9ae896523e12622961c5",
+      "width": 480,
+      "height": 640,
+      "candidate_count": 2,
+      "hazard_candidates": [
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "confidence": 0.571382,
+          "bbox_xyxy_px": [
+            316.723755,
+            273.387451,
+            479.643616,
+            548.137085
+          ],
+          "bbox_normalized_xyxy": [
+            0.659841,
+            0.427168,
+            0.999258,
+            0.856464
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.189626,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "confidence": 0.331351,
+          "bbox_xyxy_px": [
+            133.47435,
+            270.935913,
+            477.943359,
+            615.864258
+          ],
+          "bbox_normalized_xyxy": [
+            0.278072,
+            0.423337,
+            0.995715,
+            0.962288
+          ],
+          "image_direction": "center",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.503059,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.875587,
+          "bbox_xyxy_px": [
+            125.703064,
+            10.110107,
+            332.396484,
+            636.662842
+          ],
+          "bbox_normalized_xyxy": [
+            0.261881,
+            0.015797,
+            0.692493,
+            0.994786
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.865496,
+          "bbox_xyxy_px": [
+            289.579346,
+            263.414368,
+            401.492065,
+            535.391479
+          ],
+          "bbox_normalized_xyxy": [
+            0.60329,
+            0.411585,
+            0.836442,
+            0.836549
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.858757,
+          "bbox_xyxy_px": [
+            0.842796,
+            256.634644,
+            130.702362,
+            611.799194
+          ],
+          "bbox_normalized_xyxy": [
+            0.001756,
+            0.400992,
+            0.272297,
+            0.955936
+          ]
+        },
+        {
+          "class_id": 41,
+          "coco_class": "cup",
+          "confidence": 0.852554,
+          "bbox_xyxy_px": [
+            0.043587,
+            596.924072,
+            43.234016,
+            639.889648
+          ],
+          "bbox_normalized_xyxy": [
+            9.1e-05,
+            0.932694,
+            0.090071,
+            0.999828
+          ]
+        },
+        {
+          "class_id": 41,
+          "coco_class": "cup",
+          "confidence": 0.82653,
+          "bbox_xyxy_px": [
+            104.346283,
+            598.162598,
+            150.497772,
+            639.837891
+          ],
+          "bbox_normalized_xyxy": [
+            0.217388,
+            0.934629,
+            0.313537,
+            0.999747
+          ]
+        },
+        {
+          "class_id": 39,
+          "coco_class": "bottle",
+          "confidence": 0.732776,
+          "bbox_xyxy_px": [
+            36.034454,
+            549.813477,
+            68.104614,
+            636.895874
+          ],
+          "bbox_normalized_xyxy": [
+            0.075072,
+            0.859084,
+            0.141885,
+            0.99515
+          ]
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "confidence": 0.571382,
+          "bbox_xyxy_px": [
+            316.723755,
+            273.387451,
+            479.643616,
+            548.137085
+          ],
+          "bbox_normalized_xyxy": [
+            0.659841,
+            0.427168,
+            0.999258,
+            0.856464
+          ]
+        },
+        {
+          "class_id": 65,
+          "coco_class": "remote",
+          "confidence": 0.446434,
+          "bbox_xyxy_px": [
+            116.993118,
+            324.071289,
+            160.841049,
+            345.277466
+          ],
+          "bbox_normalized_xyxy": [
+            0.243736,
+            0.506361,
+            0.335086,
+            0.539496
+          ]
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "confidence": 0.331351,
+          "bbox_xyxy_px": [
+            133.47435,
+            270.935913,
+            477.943359,
+            615.864258
+          ],
+          "bbox_normalized_xyxy": [
+            0.278072,
+            0.423337,
+            0.995715,
+            0.962288
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "ground_truth_count": 2
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "ground_truth_count": 2
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 57,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.896912
+          },
+          {
+            "prediction_index": 1,
+            "class_id": 57,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          }
+        ],
+        "unmatched_annotations": [
+          {
+            "ground_truth_index": 1,
+            "class_id": 57,
+            "outcome": "FN"
+          }
+        ]
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000257",
+      "filename": "000000000257.jpg",
+      "image_sha256": "ae711135026cbd548fa1e04edc0ee96bce57162587e0238e7f76b4dc46cf4208",
+      "width": 640,
+      "height": 480,
+      "candidate_count": 1,
+      "hazard_candidates": [
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "confidence": 0.479626,
+          "bbox_xyxy_px": [
+            183.732666,
+            354.186035,
+            225.670654,
+            417.737976
+          ],
+          "bbox_normalized_xyxy": [
+            0.287082,
+            0.737888,
+            0.35261,
+            0.870287
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 1.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 7,
+          "coco_class": "truck",
+          "confidence": 0.762308,
+          "bbox_xyxy_px": [
+            249.831558,
+            276.72641,
+            454.825806,
+            401.474457
+          ],
+          "bbox_normalized_xyxy": [
+            0.390362,
+            0.576513,
+            0.710665,
+            0.836405
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.698511,
+          "bbox_xyxy_px": [
+            237.245056,
+            327.690796,
+            264.932526,
+            407.61499
+          ],
+          "bbox_normalized_xyxy": [
+            0.370695,
+            0.682689,
+            0.413957,
+            0.849198
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.683896,
+          "bbox_xyxy_px": [
+            143.838593,
+            346.860352,
+            207.82663,
+            479.971802
+          ],
+          "bbox_normalized_xyxy": [
+            0.224748,
+            0.722626,
+            0.324729,
+            0.999941
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.680934,
+          "bbox_xyxy_px": [
+            290.249512,
+            335.216675,
+            321.673401,
+            414.623352
+          ],
+          "bbox_normalized_xyxy": [
+            0.453515,
+            0.698368,
+            0.502615,
+            0.863799
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.635163,
+          "bbox_xyxy_px": [
+            315.154602,
+            334.24353,
+            338.47113,
+            412.094666
+          ],
+          "bbox_normalized_xyxy": [
+            0.492429,
+            0.696341,
+            0.528861,
+            0.858531
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.574199,
+          "bbox_xyxy_px": [
+            261.057495,
+            329.86615,
+            281.622253,
+            402.748047
+          ],
+          "bbox_normalized_xyxy": [
+            0.407902,
+            0.687221,
+            0.440035,
+            0.839058
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.5665,
+          "bbox_xyxy_px": [
+            77.555748,
+            324.560272,
+            100.437965,
+            376.461212
+          ],
+          "bbox_normalized_xyxy": [
+            0.121181,
+            0.676167,
+            0.156934,
+            0.784294
+          ]
+        },
+        {
+          "class_id": 7,
+          "coco_class": "truck",
+          "confidence": 0.540024,
+          "bbox_xyxy_px": [
+            518.616089,
+            250.130737,
+            639.536743,
+            476.930298
+          ],
+          "bbox_normalized_xyxy": [
+            0.810338,
+            0.521106,
+            0.999276,
+            0.993605
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.488164,
+          "bbox_xyxy_px": [
+            469.845886,
+            327.026794,
+            481.970886,
+            356.640381
+          ],
+          "bbox_normalized_xyxy": [
+            0.734134,
+            0.681306,
+            0.75308,
+            0.743001
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.479856,
+          "bbox_xyxy_px": [
+            215.109146,
+            331.235107,
+            238.55983,
+            398.832764
+          ],
+          "bbox_normalized_xyxy": [
+            0.336108,
+            0.690073,
+            0.37275,
+            0.830902
+          ]
+        },
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "confidence": 0.479626,
+          "bbox_xyxy_px": [
+            183.732666,
+            354.186035,
+            225.670654,
+            417.737976
+          ],
+          "bbox_normalized_xyxy": [
+            0.287082,
+            0.737888,
+            0.35261,
+            0.870287
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.465507,
+          "bbox_xyxy_px": [
+            138.184113,
+            326.246155,
+            152.112823,
+            362.668396
+          ],
+          "bbox_normalized_xyxy": [
+            0.215913,
+            0.679679,
+            0.237676,
+            0.755559
+          ]
+        },
+        {
+          "class_id": 3,
+          "coco_class": "motorcycle",
+          "confidence": 0.39453,
+          "bbox_xyxy_px": [
+            102.673744,
+            414.823486,
+            170.206635,
+            479.342896
+          ],
+          "bbox_normalized_xyxy": [
+            0.160428,
+            0.864216,
+            0.265948,
+            0.998631
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.390553,
+          "bbox_xyxy_px": [
+            584.307617,
+            326.429077,
+            598.619995,
+            368.069946
+          ],
+          "bbox_normalized_xyxy": [
+            0.912981,
+            0.680061,
+            0.935344,
+            0.766812
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.35708,
+          "bbox_xyxy_px": [
+            223.304413,
+            330.017334,
+            239.470978,
+            398.067871
+          ],
+          "bbox_normalized_xyxy": [
+            0.348913,
+            0.687536,
+            0.374173,
+            0.829308
+          ]
+        },
+        {
+          "class_id": 5,
+          "coco_class": "bus",
+          "confidence": 0.349963,
+          "bbox_xyxy_px": [
+            518.886963,
+            249.960571,
+            639.837646,
+            477.040405
+          ],
+          "bbox_normalized_xyxy": [
+            0.810761,
+            0.520751,
+            0.999746,
+            0.993834
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.308169,
+          "bbox_xyxy_px": [
+            182.889191,
+            345.545715,
+            226.876556,
+            463.703064
+          ],
+          "bbox_normalized_xyxy": [
+            0.285764,
+            0.719887,
+            0.354495,
+            0.966048
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.3057,
+          "bbox_xyxy_px": [
+            544.738953,
+            328.687683,
+            560.082825,
+            370.168152
+          ],
+          "bbox_normalized_xyxy": [
+            0.851155,
+            0.684766,
+            0.875129,
+            0.771184
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.289861,
+          "bbox_xyxy_px": [
+            189.638367,
+            329.608856,
+            209.732971,
+            370.138275
+          ],
+          "bbox_normalized_xyxy": [
+            0.29631,
+            0.686685,
+            0.327708,
+            0.771121
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.251055,
+          "bbox_xyxy_px": [
+            539.050049,
+            328.131409,
+            559.378418,
+            369.53241
+          ],
+          "bbox_normalized_xyxy": [
+            0.842266,
+            0.683607,
+            0.874029,
+            0.769859
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "ground_truth_count": 2
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "ground_truth_count": 2
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 24,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.742356
+          }
+        ],
+        "unmatched_annotations": [
+          {
+            "ground_truth_index": 1,
+            "class_id": 24,
+            "outcome": "FN"
+          }
+        ]
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000260",
+      "filename": "000000000260.jpg",
+      "image_sha256": "f70992bbd14794773e27801c4cf4ba34ca4f453eb2efded62c2a558c40e3885b",
+      "width": 500,
+      "height": 333,
+      "candidate_count": 5,
+      "hazard_candidates": [
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.613527,
+          "bbox_xyxy_px": [
+            333.974976,
+            206.965546,
+            396.291687,
+            243.068985
+          ],
+          "bbox_normalized_xyxy": [
+            0.66795,
+            0.621518,
+            0.792583,
+            0.729937
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.658331,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.503999,
+          "bbox_xyxy_px": [
+            346.689758,
+            236.677597,
+            371.674744,
+            295.458649
+          ],
+          "bbox_normalized_xyxy": [
+            0.69338,
+            0.710744,
+            0.743349,
+            0.887263
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 1.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.412076,
+          "bbox_xyxy_px": [
+            378.54657,
+            238.925827,
+            401.655243,
+            292.070953
+          ],
+          "bbox_normalized_xyxy": [
+            0.757093,
+            0.717495,
+            0.80331,
+            0.87709
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.327185,
+          "bbox_xyxy_px": [
+            326.264282,
+            232.301697,
+            354.761993,
+            297.570923
+          ],
+          "bbox_normalized_xyxy": [
+            0.652529,
+            0.697603,
+            0.709524,
+            0.893606
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 1.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.311467,
+          "bbox_xyxy_px": [
+            370.437683,
+            238.424545,
+            400.969086,
+            293.06369
+          ],
+          "bbox_normalized_xyxy": [
+            0.740875,
+            0.71599,
+            0.801938,
+            0.880071
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.14943,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.725828,
+          "bbox_xyxy_px": [
+            260.332031,
+            97.041847,
+            315.067596,
+            312.485748
+          ],
+          "bbox_normalized_xyxy": [
+            0.520664,
+            0.291417,
+            0.630135,
+            0.938396
+          ]
+        },
+        {
+          "class_id": 5,
+          "coco_class": "bus",
+          "confidence": 0.64434,
+          "bbox_xyxy_px": [
+            0.196338,
+            90.116646,
+            66.655151,
+            252.912292
+          ],
+          "bbox_normalized_xyxy": [
+            0.000393,
+            0.270621,
+            0.13331,
+            0.759496
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.613527,
+          "bbox_xyxy_px": [
+            333.974976,
+            206.965546,
+            396.291687,
+            243.068985
+          ],
+          "bbox_normalized_xyxy": [
+            0.66795,
+            0.621518,
+            0.792583,
+            0.729937
+          ]
+        },
+        {
+          "class_id": 2,
+          "coco_class": "car",
+          "confidence": 0.569105,
+          "bbox_xyxy_px": [
+            239.157104,
+            174.854645,
+            271.45578,
+            192.16449
+          ],
+          "bbox_normalized_xyxy": [
+            0.478314,
+            0.525089,
+            0.542912,
+            0.577071
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.503999,
+          "bbox_xyxy_px": [
+            346.689758,
+            236.677597,
+            371.674744,
+            295.458649
+          ],
+          "bbox_normalized_xyxy": [
+            0.69338,
+            0.710744,
+            0.743349,
+            0.887263
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.412076,
+          "bbox_xyxy_px": [
+            378.54657,
+            238.925827,
+            401.655243,
+            292.070953
+          ],
+          "bbox_normalized_xyxy": [
+            0.757093,
+            0.717495,
+            0.80331,
+            0.87709
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.327185,
+          "bbox_xyxy_px": [
+            326.264282,
+            232.301697,
+            354.761993,
+            297.570923
+          ],
+          "bbox_normalized_xyxy": [
+            0.652529,
+            0.697603,
+            0.709524,
+            0.893606
+          ]
+        },
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.311467,
+          "bbox_xyxy_px": [
+            370.437683,
+            238.424545,
+            400.969086,
+            293.06369
+          ],
+          "bbox_normalized_xyxy": [
+            0.740875,
+            0.71599,
+            0.801938,
+            0.880071
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 0,
+            "ground_truth_count": 3
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 3,
+          "fp": 2,
+          "fn": 0,
+          "ground_truth_count": 3
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 28,
+            "outcome": "TP",
+            "ground_truth_index": 2,
+            "matched_iou": 0.883312
+          },
+          {
+            "prediction_index": 1,
+            "class_id": 28,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.525215
+          },
+          {
+            "prediction_index": 2,
+            "class_id": 28,
+            "outcome": "TP",
+            "ground_truth_index": 1,
+            "matched_iou": 0.621339
+          },
+          {
+            "prediction_index": 3,
+            "class_id": 28,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          },
+          {
+            "prediction_index": 4,
+            "class_id": 28,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          }
+        ],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000328",
+      "filename": "000000000328.jpg",
+      "image_sha256": "8ba0ed80d34589221b1243e0764471d91716b3a267827cb37ecfc3cfae52cc90",
+      "width": 640,
+      "height": 491,
+      "candidate_count": 1,
+      "hazard_candidates": [
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "candidate_category": "portable_bag",
+          "confidence": 0.276646,
+          "bbox_xyxy_px": [
+            16.724686,
+            160.363602,
+            133.429932,
+            250.214294
+          ],
+          "bbox_normalized_xyxy": [
+            0.026132,
+            0.326606,
+            0.208484,
+            0.509601
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.916507,
+          "bbox_xyxy_px": [
+            340.504517,
+            64.4198,
+            587.361816,
+            484.541504
+          ],
+          "bbox_normalized_xyxy": [
+            0.532038,
+            0.131201,
+            0.917753,
+            0.986846
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.863729,
+          "bbox_xyxy_px": [
+            202.743652,
+            92.905762,
+            401.93573,
+            476.950989
+          ],
+          "bbox_normalized_xyxy": [
+            0.316787,
+            0.189217,
+            0.628025,
+            0.971387
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.850421,
+          "bbox_xyxy_px": [
+            45.477814,
+            65.53418,
+            266.910278,
+            408.891907
+          ],
+          "bbox_normalized_xyxy": [
+            0.071059,
+            0.133471,
+            0.417047,
+            0.832774
+          ]
+        },
+        {
+          "class_id": 73,
+          "coco_class": "book",
+          "confidence": 0.640999,
+          "bbox_xyxy_px": [
+            246.766602,
+            219.89032,
+            333.380981,
+            260.146179
+          ],
+          "bbox_normalized_xyxy": [
+            0.385573,
+            0.447842,
+            0.520908,
+            0.529829
+          ]
+        },
+        {
+          "class_id": 24,
+          "coco_class": "backpack",
+          "confidence": 0.276646,
+          "bbox_xyxy_px": [
+            16.724686,
+            160.363602,
+            133.429932,
+            250.214294
+          ],
+          "bbox_normalized_xyxy": [
+            0.026132,
+            0.326606,
+            0.208484,
+            0.509601
+          ]
+        },
+        {
+          "class_id": 73,
+          "coco_class": "book",
+          "confidence": 0.261685,
+          "bbox_xyxy_px": [
+            245.493073,
+            219.268951,
+            310.206512,
+            252.951752
+          ],
+          "bbox_normalized_xyxy": [
+            0.383583,
+            0.446576,
+            0.484698,
+            0.515177
+          ]
+        },
+        {
+          "class_id": 67,
+          "coco_class": "cell phone",
+          "confidence": 0.250289,
+          "bbox_xyxy_px": [
+            137.364243,
+            104.279312,
+            168.3965,
+            161.466019
+          ],
+          "bbox_normalized_xyxy": [
+            0.214632,
+            0.212381,
+            0.26312,
+            0.328851
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "ground_truth_count": 2
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "ground_truth_count": 2
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 24,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.826466
+          }
+        ],
+        "unmatched_annotations": [
+          {
+            "ground_truth_index": 1,
+            "class_id": 24,
+            "outcome": "FN"
+          }
+        ]
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000384",
+      "filename": "000000000384.jpg",
+      "image_sha256": "dfbae064fadcaa79bd319410903bc92052349472115e2d515e0ecf3c944d1048",
+      "width": 446,
+      "height": 640,
+      "candidate_count": 2,
+      "hazard_candidates": [
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "confidence": 0.539194,
+          "bbox_xyxy_px": [
+            0.108948,
+            421.762634,
+            89.627625,
+            638.628601
+          ],
+          "bbox_normalized_xyxy": [
+            0.000244,
+            0.659004,
+            0.200959,
+            0.997857
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": false,
+            "bbox_fraction_overlapping": 0.0,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "candidate_category": "large_furniture",
+          "confidence": 0.390363,
+          "bbox_xyxy_px": [
+            0.0,
+            421.586792,
+            182.164124,
+            637.205322
+          ],
+          "bbox_normalized_xyxy": [
+            0.0,
+            0.658729,
+            0.40844,
+            0.995633
+          ],
+          "image_direction": "left",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.387915,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 74,
+          "coco_class": "clock",
+          "confidence": 0.563128,
+          "bbox_xyxy_px": [
+            206.227844,
+            275.126923,
+            234.823608,
+            304.988861
+          ],
+          "bbox_normalized_xyxy": [
+            0.462394,
+            0.429886,
+            0.52651,
+            0.476545
+          ]
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "confidence": 0.539194,
+          "bbox_xyxy_px": [
+            0.108948,
+            421.762634,
+            89.627625,
+            638.628601
+          ],
+          "bbox_normalized_xyxy": [
+            0.000244,
+            0.659004,
+            0.200959,
+            0.997857
+          ]
+        },
+        {
+          "class_id": 73,
+          "coco_class": "book",
+          "confidence": 0.441379,
+          "bbox_xyxy_px": [
+            123.427246,
+            468.65686,
+            161.622498,
+            485.996338
+          ],
+          "bbox_normalized_xyxy": [
+            0.276743,
+            0.732276,
+            0.362382,
+            0.759369
+          ]
+        },
+        {
+          "class_id": 57,
+          "coco_class": "couch",
+          "confidence": 0.390363,
+          "bbox_xyxy_px": [
+            0.0,
+            421.586792,
+            182.164124,
+            637.205322
+          ],
+          "bbox_normalized_xyxy": [
+            0.0,
+            0.658729,
+            0.40844,
+            0.995633
+          ]
+        },
+        {
+          "class_id": 73,
+          "coco_class": "book",
+          "confidence": 0.364005,
+          "bbox_xyxy_px": [
+            156.010056,
+            543.389099,
+            198.346863,
+            560.14447
+          ],
+          "bbox_normalized_xyxy": [
+            0.349798,
+            0.849045,
+            0.444724,
+            0.875226
+          ]
+        },
+        {
+          "class_id": 73,
+          "coco_class": "book",
+          "confidence": 0.25903,
+          "bbox_xyxy_px": [
+            106.742645,
+            542.775146,
+            149.095306,
+            560.791504
+          ],
+          "bbox_normalized_xyxy": [
+            0.239333,
+            0.848086,
+            0.334294,
+            0.876237
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0,
+            "ground_truth_count": 1
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 0,
+          "ground_truth_count": 1
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 57,
+            "outcome": "FP",
+            "ground_truth_index": null,
+            "matched_iou": null
+          },
+          {
+            "prediction_index": 1,
+            "class_id": 57,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.986033
+          }
+        ],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": false
+    },
+    {
+      "image_id": "000000000572",
+      "filename": "000000000572.jpg",
+      "image_sha256": "b779e782a66c196373580de6ede5c4faacabf05fb521eab8df4d11b71d8d2770",
+      "width": 427,
+      "height": 640,
+      "candidate_count": 1,
+      "hazard_candidates": [
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "candidate_category": "portable_bag",
+          "confidence": 0.928895,
+          "bbox_xyxy_px": [
+            288.243286,
+            380.231812,
+            426.259705,
+            600.779663
+          ],
+          "bbox_normalized_xyxy": [
+            0.675043,
+            0.594112,
+            0.998266,
+            0.938718
+          ],
+          "image_direction": "right",
+          "distance_m": null,
+          "distance_status": "unknown_no_metric_depth",
+          "attention_proxy": {
+            "overlaps_lower_center_rectangle": true,
+            "bbox_fraction_overlapping": 0.231905,
+            "rectangle_normalized_xyxy": [
+              0.25,
+              0.55,
+              0.75,
+              1.0
+            ],
+            "interpretation": "2D image attention proxy only; does not establish walkable path, physical obstruction, or danger"
+          }
+        }
+      ],
+      "all_object_detections": [
+        {
+          "class_id": 28,
+          "coco_class": "suitcase",
+          "confidence": 0.928895,
+          "bbox_xyxy_px": [
+            288.243286,
+            380.231812,
+            426.259705,
+            600.779663
+          ],
+          "bbox_normalized_xyxy": [
+            0.675043,
+            0.594112,
+            0.998266,
+            0.938718
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.891412,
+          "bbox_xyxy_px": [
+            69.46936,
+            252.475204,
+            199.166931,
+            599.879272
+          ],
+          "bbox_normalized_xyxy": [
+            0.162692,
+            0.394493,
+            0.466433,
+            0.937311
+          ]
+        },
+        {
+          "class_id": 0,
+          "coco_class": "person",
+          "confidence": 0.855627,
+          "bbox_xyxy_px": [
+            137.169449,
+            58.400146,
+            284.547363,
+            634.75354
+          ],
+          "bbox_normalized_xyxy": [
+            0.32124,
+            0.09125,
+            0.666387,
+            0.991802
+          ]
+        }
+      ],
+      "object_detection_evaluation": {
+        "per_class": {
+          "24": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "28": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 1
+          },
+          "56": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "57": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          },
+          "60": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "ground_truth_count": 0
+          }
+        },
+        "overall": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "ground_truth_count": 1
+        },
+        "matches": [
+          {
+            "prediction_index": 0,
+            "class_id": 28,
+            "outcome": "TP",
+            "ground_truth_index": 0,
+            "matched_iou": 0.980964
+          }
+        ],
+        "unmatched_annotations": []
+      },
+      "target_class_negative": false
+    }
+  ]
+}

@@ -12,3 +12,16 @@ perception/models
 
 # Python caches
 perception/model-prep/__pycache__/
+__pycache__/
+*.pyc
+week2b/data/
+week2b/models/
+week2b/custom_images/
+hazard_detection/data/
+hazard_detection/runs/
+*.pt
+*.onnx
+*.cache
+venv/
+*.mp4
+*.mov
