@@ -32,6 +32,9 @@ target_link_libraries(perception_core PUBLIC
     opencv_core opencv_imgproc onnxruntime::onnxruntime)
 
 if(SIGAIDA_BUILD_DEMOS)
+    add_executable(detect_worker src/detect_worker.cpp)
+    target_link_libraries(detect_worker PRIVATE perception_core opencv_imgcodecs)
+
     add_executable(detect_image src/detect_image.cpp)
     target_link_libraries(detect_image PRIVATE perception_core opencv_imgcodecs)
 

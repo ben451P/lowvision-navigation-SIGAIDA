@@ -1,0 +1,10 @@
+# Optional Mac-side encoder only; replay and category detection need none of these.
+# Mirrors the team's encoder dependencies without its training/plotting stack.
+torch>=2.6
+torchvision>=0.21
+transformers>=5,<6
+open_clip_torch>=3,<4
+numpy
+pillow
+sentencepiece
+protobuf

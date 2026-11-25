@@ -3,8 +3,12 @@ import AVFoundation
 import SwiftUI
 
 // ARSession callbacks and published state use the main queue. Only the synchronous
-// C++ adapter runs on worker; at most one ARFrame is retained for processing.
+// companion client runs on worker; at most one ARFrame is retained for processing.
 final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
+    @Published var companionReplay = false
+    @Published var companionURL = "http://127.0.0.1:8765"
+    @Published var pairingToken = ""
+    @Published var personalName = ""
     @Published var demoMode = true
     @Published var target = "water bottle"
     @Published var running = false
@@ -16,7 +20,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     @Published var speechEnabled = true { didSet { feedback.speechEnabled = speechEnabled; if !speechEnabled { feedback.stop() } } }
     @Published var hapticsEnabled = true { didSet { feedback.hapticsEnabled = hapticsEnabled } }
     let session = ARSession()
-    private let bridge = NavigatorBridge()
+    private let companion = CompanionClient()
+    private var enrollNextFrame = false
     private let worker = DispatchQueue(label: "org.sigaida.ios.backend", qos: .userInitiated)
     private let feedback = Feedback()
     private var generation = UUID()
@@ -42,6 +47,15 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         target = selected
         needsSettings = false
         generation = UUID()
+        if companionReplay {
+            running = true
+            sessionID = UUID().uuidString
+            frameID = 0
+            demoStep = 0
+            tracking = "Companion replay · synthetic measurements"
+            nextCompanionStep()
+            return
+        }
         if demoMode {
             running = true
             demoStep = 0
@@ -118,10 +132,39 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         tracking = "Stopped"
         diagnostics = "No active capture"
         message = reason
+        enrollNextFrame = false
         feedback.stop()
     }
 
     func repeatGuidance() { feedback.announce(message, force: true) }
+
+    func enrollView() {
+        guard running, !demoMode, !companionReplay, !personalName.isEmpty else { return }
+        enrollNextFrame = true
+        message = "Hold one target object in view. Capturing enrollment view."
+    }
+
+    func nextCompanionStep() {
+        guard companionReplay, running, !busy else { return }
+        busy = true
+        frameID += 1
+        let token = generation
+        let endpoint = companionURL, pairing = pairingToken
+        let body: [String: Any] = ["step": demoStep, "sessionID": sessionID, "frameID": frameID, "target": target]
+        demoStep = (demoStep + 1) % 5
+        worker.async { [weak self] in
+            guard let self else { return }
+            let result = self.companion.request(endpoint: endpoint, token: pairing, path: "replay", body: body)
+            DispatchQueue.main.async {
+                self.busy = false
+                guard self.generation == token, self.running else { return }
+                self.message = result.message
+                self.diagnostics = "Camera off · Mac hazard/localization pipeline · simulated detections and depth"
+                self.feedback.announce(result.message, hazard: result.status == "hazard",
+                                       distance: result.distanceMeters >= 0 ? result.distanceMeters : nil, force: true)
+            }
+        }
+    }
 
     func nextDemoStep() {
         guard demoMode, running else { return }
@@ -142,7 +185,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
-        guard running, !demoMode else { return }
+        guard running, !demoMode, !companionReplay else { return }
         lastFrameAt = Date()
         switch frame.camera.trackingState {
         case .normal: tracking = "Tracking normal"
@@ -157,6 +200,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
         guard case .normal = frame.camera.trackingState else {
             message = "\(tracking). Guidance paused."
+            feedback.stop()
             feedback.announce(message)
             return
         }
@@ -169,16 +213,30 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         let currentFrame = frameID
         let selectedTarget = target
         let submittedAt = Date()
+        let endpoint = companionURL, pairing = pairingToken, personal = personalName
+        let enrollment = enrollNextFrame
+        enrollNextFrame = false
         let resolution = frame.camera.imageResolution
         let position = frame.camera.transform.columns.3
         let details = "Frame \(currentFrame) · \(Int(resolution.width))×\(Int(resolution.height))\nDepth: \(frame.sceneDepth == nil ? "unavailable" : "available")\nPosition (m): \(String(format: "%.2f, %.2f, %.2f", position.x, position.y, position.z))"
         worker.async { [weak self] in
             guard let self else { return }
-            let result = self.bridge.processFrame(frame, sessionID: currentSession, frameID: currentFrame, target: selectedTarget)
+            let result: NavigatorResult
+            if let body = self.companion.capture(frame, sessionID: currentSession, frameID: currentFrame,
+                                                  target: selectedTarget, personalName: personal) {
+                result = self.companion.request(endpoint: endpoint, token: pairing,
+                                               path: enrollment ? "enroll" : "frame", body: body)
+            } else {
+                result = NavigatorResult()
+                result.status = "unavailable"
+                result.message = "Camera image could not be encoded."
+                result.distanceMeters = -1
+            }
             DispatchQueue.main.async {
                 self.busy = false
                 guard self.generation == token, self.running else { return }
-                guard Date().timeIntervalSince(submittedAt) <= 2 else {
+                guard enrollment || Date().timeIntervalSince(submittedAt) <= 2 else {
+                    self.feedback.stop()
                     self.message = "Backend response is too old. Guidance unavailable."
                     return
                 }
@@ -187,7 +245,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 self.diagnostics = details
                 self.lastResultAt = Date()
                 self.message = result.message
-                // Do not turn a disconnected backend into navigation feedback.
+                // An unavailable response must cancel prior target feedback.
+                if result.status == "unavailable" { self.feedback.stop() }
                 if result.status != "unavailable" {
                     let distance = result.distanceMeters.isFinite && result.distanceMeters >= 0 ? result.distanceMeters : nil
                     self.feedback.announce(result.message, hazard: result.status == "hazard", distance: distance)

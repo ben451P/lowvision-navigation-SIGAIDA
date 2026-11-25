@@ -17,9 +17,19 @@ struct NavigatorView: View {
                     Text("Team prototype — use for supervised demos only.")
                     Toggle("Demo mode (simulated results)", isOn: $model.demoMode)
                         .disabled(model.running || model.starting)
-                    Text(model.demoMode ? "Camera stays off. Results are scripted." : "Camera data stays on this device. C++ modules are not yet connected.")
+                    Text(model.companionReplay ? "Camera stays off. The Mac processes simulated detections and depth." : model.demoMode ? "Camera stays off. Results are scripted." : "Camera frames and depth are sent to your Mac companion on the local network.")
                         .font(.callout)
                 }
+                Section("Mac companion") {
+                    Toggle("Companion replay (camera off)", isOn: $model.companionReplay)
+                    TextField("Companion URL", text: $model.companionURL)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Pairing token from Mac terminal", text: $model.pairingToken)
+                    TextField("Personal item name (optional)", text: $model.personalName)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Text("For live use, turn off both demo switches. Keep the phone upright. Use the same trusted Wi-Fi network as the Mac.")
+                        .font(.callout)
+                }.disabled(model.running || model.starting)
                 Section("Find an object") {
                     TextField("Object name", text: $model.target)
                         .accessibilityLabel("Object to find")
@@ -41,7 +51,9 @@ struct NavigatorView: View {
                 Section("Guidance") {
                     Text(model.message).font(.title3).accessibilityIdentifier("guidance")
                     Button("Repeat guidance") { model.repeatGuidance() }.frame(minHeight: 44)
-                    if model.demoMode && model.running {
+                    if model.companionReplay && model.running {
+                        Button("Next pipeline replay step") { model.nextCompanionStep() }.frame(minHeight: 44)
+                    } else if model.demoMode && model.running {
                         Button("Next demo step") { model.nextDemoStep() }.frame(minHeight: 44)
                     }
                 }
@@ -51,7 +63,10 @@ struct NavigatorView: View {
                     Text("Direction is spoken. One pulse signals a target; three pulses signal a hazard. Closer targets use a stronger pulse.")
                         .font(.callout)
                 }
-                if !model.demoMode && model.running {
+                if !model.demoMode && !model.companionReplay && model.running {
+                    if !model.personalName.isEmpty {
+                        Button("Save enrollment view") { model.enrollView() }.frame(minHeight: 44)
+                    }
                     Section("Camera preview") {
                         CameraPreview(session: model.session)
                             .frame(height: 200)
