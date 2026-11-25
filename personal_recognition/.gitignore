@@ -1,0 +1,4 @@
+models/
+*.db
+results/demo/*.mp4
+__pycache__/

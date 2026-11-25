@@ -1,0 +1,92 @@
+{
+ "dinov2-small": {
+  "box": {
+   "rank1": 0.5433333333333333,
+   "auc_present_vs_absent": 0.6550326388888889,
+   "recall_at_5pct_fa": 0.20166666666666666,
+   "threshold_at_5pct_fa": 0.806528615951538,
+   "present_score": 0.6479785304889083,
+   "absent_score": 0.5542538314933578
+  },
+  "mask": {
+   "rank1": 0.6625,
+   "auc_present_vs_absent": 0.7103572916666666,
+   "recall_at_5pct_fa": 0.23916666666666667,
+   "threshold_at_5pct_fa": 0.8170882135629652,
+   "present_score": 0.6968858679383994,
+   "absent_score": 0.576348613637189
+  }
+ },
+ "mobileclip-s0": {
+  "box": {
+   "rank1": 0.6908333333333333,
+   "auc_present_vs_absent": 0.7438385416666666,
+   "recall_at_5pct_fa": 0.34833333333333333,
+   "threshold_at_5pct_fa": 0.827943068742752,
+   "present_score": 0.7698551896462837,
+   "absent_score": 0.6696207548677922
+  },
+  "mask": {
+   "rank1": 0.7775,
+   "auc_present_vs_absent": 0.7651954861111111,
+   "recall_at_5pct_fa": 0.3491666666666667,
+   "threshold_at_5pct_fa": 0.8574872374534606,
+   "present_score": 0.7994005060940981,
+   "absent_score": 0.6877032720297575
+  }
+ },
+ "siglip-base": {
+  "box": {
+   "rank1": 0.82,
+   "auc_present_vs_absent": 0.8456232638888889,
+   "recall_at_5pct_fa": 0.44083333333333335,
+   "threshold_at_5pct_fa": 0.8521516114473343,
+   "present_score": 0.8369798043866953,
+   "absent_score": 0.7316260894636313
+  },
+  "mask": {
+   "rank1": 0.8483333333333334,
+   "auc_present_vs_absent": 0.8462263888888889,
+   "recall_at_5pct_fa": 0.44333333333333336,
+   "threshold_at_5pct_fa": 0.8764599442481995,
+   "present_score": 0.8527490284542243,
+   "absent_score": 0.7410633780062199
+  }
+ },
+ "dinov2-small+siglip-base": {
+  "box": {
+   "rank1": 0.6575,
+   "auc_present_vs_absent": 0.7375190972222222,
+   "recall_at_5pct_fa": 0.34833333333333333,
+   "threshold_at_5pct_fa": 0.7723683585814795,
+   "present_score": 0.7262265883323938,
+   "absent_score": 0.6252279438455642
+  },
+  "mask": {
+   "rank1": 0.7708333333333334,
+   "auc_present_vs_absent": 0.7837322916666667,
+   "recall_at_5pct_fa": 0.42,
+   "threshold_at_5pct_fa": 0.7921702240218241,
+   "present_score": 0.7630956396682873,
+   "absent_score": 0.6441516690997959
+  }
+ },
+ "dinov2-small+mobileclip-s0": {
+  "box": {
+   "rank1": 0.6133333333333333,
+   "auc_present_vs_absent": 0.7010145833333333,
+   "recall_at_5pct_fa": 0.25166666666666665,
+   "threshold_at_5pct_fa": 0.7850202086532706,
+   "present_score": 0.6933776954038513,
+   "absent_score": 0.5959007682480586
+  },
+  "mask": {
+   "rank1": 0.7208333333333333,
+   "auc_present_vs_absent": 0.7620065972222222,
+   "recall_at_5pct_fa": 0.40166666666666667,
+   "threshold_at_5pct_fa": 0.7860670195087265,
+   "present_score": 0.7430321349253164,
+   "absent_score": 0.6137541160917444
+  }
+ }
+}

@@ -1,0 +1,13 @@
+torch==2.15.0
+torchvision==0.29.2
+transformers==5.22.1
+ultralytics==8.4.189
+open_clip_torch==3.3.0
+opencv-python==5.0.0.93
+numpy==2.5.4
+pillow==13.0.0
+scikit-learn==1.9.1
+matplotlib==3.11.2
+sentencepiece==0.2.2
+protobuf==7.36.2
+clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40

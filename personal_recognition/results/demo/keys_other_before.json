@@ -1,0 +1,11 @@
+{
+  "item": "my keys",
+  "source": "/Users/andrewryu/Downloads/validation/P189/keys/clutter/P189--keys--clutter--o-OQ3tAnGPM2My61RC_t2lIonk_VEdZwACaboV7XxZ4",
+  "frames": 600,
+  "frames_with_candidate": 600,
+  "frames_reported_yours": 373,
+  "fraction_reported_yours": 0.6216666666666667,
+  "threshold": 0.67,
+  "detector_ms": 59.83863398743173,
+  "matcher_ms": 18.790747408444684
+}

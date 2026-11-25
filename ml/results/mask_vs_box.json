@@ -1,0 +1,272 @@
+{
+ "dinov2-small": {
+  "ms_per_crop_incl_load": 8.4,
+  "box_enrol_box_search": {
+   "prototype": {
+    "top1": 0.6308333333333334,
+    "within20": 0.6616666666666666,
+    "distractors": 0.5533333333333333
+   },
+   "max_stored": {
+    "top1": 0.6316666666666667,
+    "within20": 0.6633333333333333,
+    "distractors": 0.55
+   },
+   "max_of_both": {
+    "top1": 0.6366666666666667,
+    "within20": 0.6691666666666667,
+    "distractors": 0.5533333333333333
+   }
+  },
+  "mask_enrol_mask_search": {
+   "prototype": {
+    "top1": 0.7191666666666666,
+    "within20": 0.7458333333333333,
+    "distractors": 0.73
+   },
+   "max_stored": {
+    "top1": 0.7291666666666666,
+    "within20": 0.755,
+    "distractors": 0.7333333333333333
+   },
+   "max_of_both": {
+    "top1": 0.7275,
+    "within20": 0.7541666666666667,
+    "distractors": 0.7333333333333333
+   }
+  },
+  "mask_enrol_box_search": {
+   "prototype": {
+    "top1": 0.6583333333333333,
+    "within20": 0.6766666666666666,
+    "distractors": 0.5966666666666667
+   },
+   "max_stored": {
+    "top1": 0.645,
+    "within20": 0.6658333333333334,
+    "distractors": 0.57
+   },
+   "max_of_both": {
+    "top1": 0.655,
+    "within20": 0.6758333333333333,
+    "distractors": 0.58
+   }
+  }
+ },
+ "mobileclip-s0": {
+  "ms_per_crop_incl_load": 13.2,
+  "box_enrol_box_search": {
+   "prototype": {
+    "top1": 0.71,
+    "within20": 0.7325,
+    "distractors": 0.68
+   },
+   "max_stored": {
+    "top1": 0.7041666666666667,
+    "within20": 0.7266666666666667,
+    "distractors": 0.6666666666666666
+   },
+   "max_of_both": {
+    "top1": 0.7316666666666667,
+    "within20": 0.7508333333333334,
+    "distractors": 0.6966666666666667
+   }
+  },
+  "mask_enrol_mask_search": {
+   "prototype": {
+    "top1": 0.7275,
+    "within20": 0.7533333333333333,
+    "distractors": 0.7366666666666667
+   },
+   "max_stored": {
+    "top1": 0.7375,
+    "within20": 0.76,
+    "distractors": 0.7366666666666667
+   },
+   "max_of_both": {
+    "top1": 0.7408333333333333,
+    "within20": 0.765,
+    "distractors": 0.74
+   }
+  },
+  "mask_enrol_box_search": {
+   "prototype": {
+    "top1": 0.6866666666666666,
+    "within20": 0.7158333333333333,
+    "distractors": 0.6633333333333333
+   },
+   "max_stored": {
+    "top1": 0.6958333333333333,
+    "within20": 0.7191666666666666,
+    "distractors": 0.6633333333333333
+   },
+   "max_of_both": {
+    "top1": 0.7008333333333333,
+    "within20": 0.7258333333333333,
+    "distractors": 0.6566666666666666
+   }
+  }
+ },
+ "siglip-base": {
+  "ms_per_crop_incl_load": 17.9,
+  "box_enrol_box_search": {
+   "prototype": {
+    "top1": 0.8366666666666667,
+    "within20": 0.8391666666666666,
+    "distractors": 0.8066666666666666
+   },
+   "max_stored": {
+    "top1": 0.8233333333333334,
+    "within20": 0.8283333333333334,
+    "distractors": 0.7833333333333333
+   },
+   "max_of_both": {
+    "top1": 0.8375,
+    "within20": 0.8416666666666667,
+    "distractors": 0.8066666666666666
+   }
+  },
+  "mask_enrol_mask_search": {
+   "prototype": {
+    "top1": 0.8691666666666666,
+    "within20": 0.8741666666666666,
+    "distractors": 0.8433333333333334
+   },
+   "max_stored": {
+    "top1": 0.8658333333333333,
+    "within20": 0.8708333333333333,
+    "distractors": 0.8333333333333334
+   },
+   "max_of_both": {
+    "top1": 0.8716666666666667,
+    "within20": 0.8741666666666666,
+    "distractors": 0.8433333333333334
+   }
+  },
+  "mask_enrol_box_search": {
+   "prototype": {
+    "top1": 0.8483333333333334,
+    "within20": 0.8516666666666667,
+    "distractors": 0.8166666666666667
+   },
+   "max_stored": {
+    "top1": 0.8375,
+    "within20": 0.8383333333333334,
+    "distractors": 0.81
+   },
+   "max_of_both": {
+    "top1": 0.8491666666666666,
+    "within20": 0.8508333333333333,
+    "distractors": 0.8166666666666667
+   }
+  }
+ },
+ "dinov2-small+mobileclip-s0": {
+  "ms_per_crop_incl_load": 19.0,
+  "box_enrol_box_search": {
+   "prototype": {
+    "top1": 0.755,
+    "within20": 0.7741666666666667,
+    "distractors": 0.7233333333333334
+   },
+   "max_stored": {
+    "top1": 0.75,
+    "within20": 0.7716666666666666,
+    "distractors": 0.7
+   },
+   "max_of_both": {
+    "top1": 0.7508333333333334,
+    "within20": 0.7741666666666667,
+    "distractors": 0.7033333333333334
+   }
+  },
+  "mask_enrol_mask_search": {
+   "prototype": {
+    "top1": 0.7766666666666666,
+    "within20": 0.8008333333333333,
+    "distractors": 0.7766666666666666
+   },
+   "max_stored": {
+    "top1": 0.7966666666666666,
+    "within20": 0.8141666666666667,
+    "distractors": 0.7866666666666666
+   },
+   "max_of_both": {
+    "top1": 0.8,
+    "within20": 0.82,
+    "distractors": 0.78
+   }
+  },
+  "mask_enrol_box_search": {
+   "prototype": {
+    "top1": 0.7375,
+    "within20": 0.76,
+    "distractors": 0.7033333333333334
+   },
+   "max_stored": {
+    "top1": 0.74,
+    "within20": 0.7625,
+    "distractors": 0.6866666666666666
+   },
+   "max_of_both": {
+    "top1": 0.7391666666666666,
+    "within20": 0.7625,
+    "distractors": 0.6933333333333334
+   }
+  }
+ },
+ "dinov2-small+siglip-base": {
+  "ms_per_crop_incl_load": 25.2,
+  "box_enrol_box_search": {
+   "prototype": {
+    "top1": 0.8391666666666666,
+    "within20": 0.8475,
+    "distractors": 0.7833333333333333
+   },
+   "max_stored": {
+    "top1": 0.835,
+    "within20": 0.8391666666666666,
+    "distractors": 0.76
+   },
+   "max_of_both": {
+    "top1": 0.8391666666666666,
+    "within20": 0.8458333333333333,
+    "distractors": 0.77
+   }
+  },
+  "mask_enrol_mask_search": {
+   "prototype": {
+    "top1": 0.8483333333333334,
+    "within20": 0.8608333333333333,
+    "distractors": 0.8466666666666667
+   },
+   "max_stored": {
+    "top1": 0.8591666666666666,
+    "within20": 0.8683333333333333,
+    "distractors": 0.8666666666666667
+   },
+   "max_of_both": {
+    "top1": 0.8675,
+    "within20": 0.8775,
+    "distractors": 0.8633333333333333
+   }
+  },
+  "mask_enrol_box_search": {
+   "prototype": {
+    "top1": 0.83,
+    "within20": 0.8391666666666666,
+    "distractors": 0.7866666666666666
+   },
+   "max_stored": {
+    "top1": 0.8308333333333333,
+    "within20": 0.8383333333333334,
+    "distractors": 0.7866666666666666
+   },
+   "max_of_both": {
+    "top1": 0.8325,
+    "within20": 0.8425,
+    "distractors": 0.79
+   }
+  }
+ }
+}

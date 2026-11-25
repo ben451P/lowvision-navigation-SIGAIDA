@@ -1,0 +1,69 @@
+[
+ {
+  "backbone": "dinov2-small+siglip-base",
+  "seconds": 33617.6,
+  "per_user": {
+   "P1": {
+    "A_whole": 0.6916666666666667,
+    "C_proposals": 0.7,
+    "M_multiscale": 0.6666666666666666
+   },
+   "P10": {
+    "A_whole": 0.7619047619047619,
+    "C_proposals": 0.7142857142857143,
+    "M_multiscale": 0.8095238095238095
+   },
+   "P2": {
+    "A_whole": 1.0,
+    "C_proposals": 1.0,
+    "M_multiscale": 1.0
+   },
+   "P3": {
+    "A_whole": 0.64,
+    "C_proposals": 0.5466666666666666,
+    "M_multiscale": 0.6333333333333333
+   },
+   "P4": {
+    "A_whole": 0.6014492753623188,
+    "C_proposals": 0.5652173913043478,
+    "M_multiscale": 0.5507246376811594
+   },
+   "P5": {
+    "A_whole": 0.8240740740740741,
+    "C_proposals": 0.7037037037037037,
+    "M_multiscale": 0.8333333333333334
+   },
+   "P7": {
+    "A_whole": 0.6333333333333333,
+    "C_proposals": 0.575,
+    "M_multiscale": 0.6166666666666667
+   },
+   "P9": {
+    "A_whole": 0.5303030303030303,
+    "C_proposals": 0.48484848484848486,
+    "M_multiscale": 0.5151515151515151
+   }
+  },
+  "A_whole": {
+   "frame_acc_mean_over_users": 0.7103413927055231,
+   "present_score": 0.6682564022909615,
+   "absent_score": 0.5824015162081577,
+   "auc_present_vs_absent": 0.7897112695230316,
+   "recall_at_5pct_fa": 0.4228855721393035
+  },
+  "C_proposals": {
+   "frame_acc_mean_over_users": 0.6612152451011146,
+   "present_score": 0.686590383006108,
+   "absent_score": 0.6367758677061534,
+   "auc_present_vs_absent": 0.7170691938318359,
+   "recall_at_5pct_fa": 0.3246268656716418
+  },
+  "M_multiscale": {
+   "frame_acc_mean_over_users": 0.7031749952945605,
+   "present_score": 0.7073071906649162,
+   "absent_score": 0.6534597347776396,
+   "auc_present_vs_absent": 0.744627298829237,
+   "recall_at_5pct_fa": 0.36691542288557216
+  }
+ }
+]

@@ -6,10 +6,8 @@ perception/vcpkg_installed/
 
 # Python environment
 perception/model-prep/.venv/
-
 # Model weights and embeddings
 perception/models
-
 # Python caches
 perception/model-prep/__pycache__/
 __pycache__/
@@ -25,3 +23,10 @@ hazard_detection/runs/
 venv/
 *.mp4
 *.mov
+ml/data/
+ml/outputs/
+.ipynb_checkpoints/
+*.db
+*.db-shm
+*.db-wal
+runs/
