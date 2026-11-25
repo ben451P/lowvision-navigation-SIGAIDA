@@ -1,0 +1,43 @@
+{
+  "dependencies": [
+    "onnxruntime",
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": [
+        "jpeg",
+        "png"
+      ]
+    }
+  ],
+  "features": {
+    "desktop-demos": {
+      "description": "Desktop camera capture and display for the demonstration programs",
+      "dependencies": [
+        {
+          "name": "opencv4",
+          "default-features": false,
+          "features": [
+            {
+              "name": "gtk",
+              "platform": "linux"
+            },
+            "highgui",
+            {
+              "name": "msmf",
+              "platform": "windows & !uwp & !mingw"
+            },
+            {
+              "name": "v4l",
+              "platform": "linux"
+            },
+            {
+              "name": "win32ui",
+              "platform": "windows & !uwp"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

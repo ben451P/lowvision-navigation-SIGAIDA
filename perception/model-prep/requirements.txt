@@ -1,0 +1,9 @@
+# Tested Windows CPU environment (Python 3.14); transitive packages remain pip-resolved.
+ultralytics==8.4.189
+onnx==1.23.2
+torch==2.14.1
+torchvision==0.29.1
+numpy==2.5.4
+opencv-python==5.0.0.93
+onnxruntime==1.31.1
+clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
