@@ -4,7 +4,7 @@ Only depth measurements produce meters. Replay injects detections, not final gui
 Matrices are column-major ARKit values; image coordinates are native camera pixels.
 """
 import math
-import sqlite3
+from integration.spatial import SpatialStore, project
 import statistics
 from hazard.hazard_filter import find_hazards
 
@@ -65,9 +65,7 @@ def world_point(frame, box, z):
         return None
     k, m = frame['intrinsics'], frame['cameraToWorld']
     u, v = (box[0]+box[2])/2, (box[1]+box[3])/2
-    # Camera image: right/down/forward. ARKit camera: right/up/backward.
-    p = [(u-k[6])*z/k[0], -(v-k[7])*z/k[4], -z]
-    return [sum(m[c*4+r]*p[c] for c in range(3))+m[12+r] for r in range(3)]
+    return project(u, v, z, k, m)
 
 def displayed_box(frame, box):
     if frame.get('portrait'):
@@ -77,8 +75,7 @@ def displayed_box(frame, box):
 
 class Pipeline:
     def __init__(self, db=':memory:'):
-        self.db = sqlite3.connect(db)
-        self.db.execute('CREATE TABLE IF NOT EXISTS locations(session TEXT, target TEXT, x REAL, y REAL, z REAL, seen REAL, PRIMARY KEY(session,target))')
+        self.db = SpatialStore(db)
         self.last = {}
 
     def process(self, frame, target, classes, selected=None, identity=None):
@@ -129,9 +126,7 @@ class Pipeline:
             if point:
                 m = frame['cameraToWorld']
                 distance = math.dist(point, m[12:15])
-                self.db.execute('INSERT OR REPLACE INTO locations VALUES (?,?,?,?,?,?)',
-                                (session, memory_key, *point, stamp))
-                self.db.commit()
+                self.db.remember(session, memory_key, target, identity, point, d['conf'], stamp)
         if hazards and hazards[0]['in_path'] and hazards[0]['proximity'] == 'near':
             hz = hazards[0]
             qualifier = 'estimated nearby' if hz['distance_m'] is None else 'nearby'
@@ -144,9 +139,9 @@ class Pipeline:
             direction = 'left' if cx < 1/3 else 'right' if cx > 2/3 else 'ahead'
             detail = 'distance unavailable' if distance < 0 else f'about {distance:.1f} meters away'
             return finish('found', f'{target} detected {direction}, {detail}.', distance)
-        remembered = self.db.execute('SELECT seen FROM locations WHERE session=? AND target=?', (session, memory_key)).fetchone()
-        if remembered and 0 <= stamp-remembered[0] <= 30:
-            return finish('searching', f'{target} was seen {stamp-remembered[0]:.0f} seconds ago in this session; scan again to confirm.')
+        remembered = self.db.seen(session, memory_key)
+        if remembered is not None and 0 <= stamp-remembered <= 30:
+            return finish('searching', f'{target} was seen {stamp-remembered:.0f} seconds ago in this session; scan again to confirm.')
         return finish('searching', result['message'])
 
 REPLAY_CLASSES = ['bottle', 'chair', 'table', 'person', 'keys']

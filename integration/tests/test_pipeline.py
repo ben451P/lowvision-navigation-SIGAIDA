@@ -29,7 +29,7 @@ class PipelineTests(unittest.TestCase):
         result = self.run_frame(frame)
         self.assertEqual(result['distanceMeters'], -1)
         self.assertIn('distance unavailable', result['message'])
-        self.assertEqual(self.pipeline.db.execute('SELECT count(*) FROM locations').fetchone()[0], 0)
+        self.assertIsNone(self.pipeline.db.seen('session-a', 'category:bottle'))
 
     def test_low_confidence_and_invalid_depth(self):
         f = self.frame()

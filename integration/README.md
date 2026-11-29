@@ -8,6 +8,7 @@ ARKit iPhone frame (or camera-free replay)
   -> persistent C++ ONNX worker (live only)
   -> latest personal-recognition crop/encoder/store/matcher (optional)
   -> hazard/hazard_filter.py + integration/pipeline.py
+  -> spatial_companion (team C++ projection and SQLite storage)
   -> status/message/distance -> iPhone speech and haptics
 ```
 
@@ -26,7 +27,12 @@ Reported distance is Euclidean range from camera position to that point, not jus
 This center patch can sample background on small/occluded objects and needs device
 validation. Instance masks are not used for depth sampling in this adapter.
 
-SQLite positions are keyed by session and category/personal identity. A remembered
+The companion calls the spatial team’s `BackProject`, `CameraToWorld`, `InsertObject`,
+and `UpdateObjectPosition` through `integration/spatial.py`. Column-major ARKit matrices
+are converted to the team API’s row arrays. The team’s `objects` table retains wall-clock
+`last_seen`; a `companion_sightings` table separately stores ARKit monotonic timestamps
+for recency checks. Updates run in one transaction. SQLite positions are keyed by session
+and category/personal identity. A remembered
 sighting is only mentioned for 30 seconds in the same session, and does not produce
 movement instructions. No relocalization or route planning is claimed. The current
 server uses an in-memory location database; personal embeddings use the selected
@@ -45,7 +51,32 @@ Live guidance older than two seconds is rejected; Stop/background/tracking loss 
 guidance. Slow inference may therefore yield no usable guidance, which must be measured
 with the actual model. No performance target is asserted from compile-only checks.
 
-## Checks performed November 25, 2026
+## November 29 integration update
+
+Fetched all ten upstream branches and tags. The new `origin/spatial` commit `ee65a33`
+was merged with history preserved. Other upstream branch tips were unchanged. Every
+upstream branch has a matching local branch; the older local `attendance` branch was
+fast-forwarded, and a tracking branch was created for `spatial`.
+
+The temporary Python projection and `locations` table have been replaced by the team's
+C++ implementation and schema. Added checks reject invalid depth/focal lengths,
+nonfinite inputs and malformed transform rows before indexing. The library is required;
+there is no silent fallback to the superseded Python implementation.
+
+Build before running the companion, replay, or integration tests:
+
+```bash
+cmake -S spatial -B spatial/build
+cmake --build spatial/build -j 4
+ctest --test-dir spatial/build --output-on-failure
+```
+
+Validation: native spatial contract test, 19 integration tests (including HTTP replay,
+real SQLite persistence/update/rollback, matrix layout, and identity/session separation),
+plus the existing perception and hazard tests. Neural weights remain absent from upstream;
+the old darkening smoke model is not an object detector. iOS code is unchanged in this update.
+
+## Earlier checks performed November 25, 2026
 
 - Merged `frontend/main` (base), `perception/main`, `hazard_detection/main`, and
   `ml/object-rec` on `codex/demo-integration`, preserving team commit history.

@@ -1,8 +1,8 @@
 # SIGAIDA Blind Navigator — integrated demo
 
 Integration branch: `codex/demo-integration`. Frontend, perception, hazard detection,
-and both generations of the ML team's work are preserved with merge commits.
-Original team branches and `main` are unchanged. Nothing has been pushed.
+spatial mapping, and both generations of the ML team's work are preserved with merge commits.
+Team branches track their fetched upstream commits; integration edits stay on this branch. Nothing has been pushed.
 
 The demo uses an **iPhone interface with a local Mac companion**. The Mac runs the
 team's C++ detector and Python recognition/hazard modules. Replay works now without
@@ -10,9 +10,11 @@ model downloads; real camera inference needs the model assets listed below.
 
 ## Try it now: no model files required
 
-From the repository root:
+From the repository root, build the spatial team’s native adapter once (CMake, a C++ compiler, and SQLite development headers are required):
 
 ```bash
+cmake -S spatial -B spatial/build
+cmake --build spatial/build -j 4
 python3 -m integration.demo --replay
 ```
 
@@ -103,7 +105,7 @@ thresholds are experimental. Changing the encoder requires re-enrollment.
 |---|---|---|
 | Live C++ perception and live iPhone guidance | The **23-class** `yoloe-26n-seg.onnx`, with embedded metadata matching `perception/model-prep/model_config.py`; export manifest, SHA-256, and a known image + expected detections | `perception/models/yoloe-26n-seg.onnx`, or pass another path with `--model` |
 | Personal-item recognition | Confirm the chosen encoder and exact checkpoint/preprocessing revision. The integrated default is **MobileCLIP2-S0 / dfndr2b**, not the earlier MobileCLIP-S0 experiment. Supply any custom weights, or pre-download the named public weights; provide example enrollment and held-out images | Encoder cache on the Mac; `--embedder mobileclip2-s0` (or the supported agreed model) and a fresh `--personal-db` |
-| Team spatial mapping implementation | Spatial team's source/API/tests, if developed outside the available branches | No spatial branch was available locally. Integration currently supplies a small tested depth projection and SQLite session-memory adapter |
+| Spatial mapping | Available and integrated from `origin/spatial` | Team C++ back-projection, world transform, SQLite schema and insert/update functions run through `spatial_companion`; build commands above |
 | Entirely on-device iPhone inference | iOS-compatible inference libraries/model packaging and exported mobile personal encoder | Not part of this Mac-assisted demo; the existing C++ iOS bridge is retained as a future on-device seam |
 
 The perception export must match the current 23 labels, not an older 15-label model.

@@ -15,6 +15,11 @@ Point3D BackProject(
     const CameraIntrinsics &k)
 {
 
+    if (!std::isfinite(u) || !std::isfinite(v) || !std::isfinite(depth) || depth <= 0 ||
+        !std::isfinite(k.fx) || !std::isfinite(k.fy) || k.fx <= 0 || k.fy <= 0 ||
+        !std::isfinite(k.cx) || !std::isfinite(k.cy))
+        throw std::invalid_argument("Invalid pixel, depth or camera intrinsics");
+
     double x = (u - k.cx) * depth / k.fx;
     double y = -(v - k.cy) * depth / k.fy;
     double z = -depth; // -z for forward in Arkit
@@ -32,6 +37,14 @@ Point3D CameraToWorld(
         throw std::invalid_argument(
             "Transform must have exactly 4 rows");
     }
+
+    for (const auto &row : transform) {
+        if (row.size() != 4) throw std::invalid_argument("Transform must have exactly 4 columns");
+        for (double value : row)
+            if (!std::isfinite(value)) throw std::invalid_argument("Nonfinite transform");
+    }
+    if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
+        throw std::invalid_argument("Nonfinite camera point");
 
     double x =
         transform[0][0] * point.x +
