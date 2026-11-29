@@ -31,3 +31,9 @@ ml/outputs/
 *.db-wal
 runs/
 .venv-integration/
+/spatial/build/
+/.vscode/settings.json
+sigaida.db
+sigaida.db-journal
+sigaida.db-wal
+sigaida.db-shm
