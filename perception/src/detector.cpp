@@ -90,7 +90,7 @@ const std::vector<std::string> &yoloeClassNames() {
     return names;
 }
 
-void validateYoloeModel(Ort::Session &session) {
+std::vector<std::string> validateYoloeModel(Ort::Session &session) {
     if (session.GetInputCount() != 1 || session.GetOutputCount() != 2)
         throw std::runtime_error("Expected one YOLOE input and two segmentation outputs");
     Ort::AllocatorWithDefaultOptions allocator;
@@ -118,22 +118,28 @@ void validateYoloeModel(Ort::Session &session) {
     requireMetadata("task", "segment");
     requireMetadata("version", "8.4.189");
     requireMetadata("end2end", "True");
-    // The pinned exporter serializes names as a Python dictionary. Exact matching
-    // deliberately rejects stale/reordered vocabularies instead of mislabeling boxes.
-    std::string names = "{";
-    for (size_t i = 0; i < yoloeClassNames().size(); ++i) {
-        if (i)
-            names += ", ";
-        names += std::to_string(i) + ": '" + yoloeClassNames()[i] + "'";
+    // Accept only the two known ordered SIGAIDA vocabularies. No global mutable
+    // label list: different sessions may load different supported exports.
+    auto actualNames = metadata.LookupCustomMetadataMapAllocated("names", allocator);
+    for (size_t count : {size_t{23}, size_t{15}}) {
+        std::vector<std::string> classes(yoloeClassNames().begin(), yoloeClassNames().begin() + count);
+        std::string names = "{";
+        for (size_t i = 0; i < classes.size(); ++i) {
+            if (i) names += ", ";
+            names += std::to_string(i) + ": '" + classes[i] + "'";
+        }
+        if (actualNames && actualNames.get() == names + "}") return classes;
     }
-    requireMetadata("names", names + "}");
+    throw std::runtime_error("Unexpected YOLOE metadata: names; use a supported SIGAIDA export");
 }
 
 std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
                                              const Ort::Value &prototypes,
                                              const PreparedImage &input,
-                                             float confidenceThreshold) {
+                                             float confidenceThreshold, size_t classCount) {
     checkInput(input);
+    if (classCount != 15 && classCount != 23)
+        throw std::invalid_argument("Unsupported YOLOE vocabulary size");
     if (!std::isfinite(confidenceThreshold) || confidenceThreshold < 0 || confidenceThreshold > 1)
         throw std::invalid_argument("Confidence threshold must be in [0, 1]");
     checkTensor(predictions, {1, 300, 38});
@@ -147,7 +153,7 @@ std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
             throw std::runtime_error("YOLOE confidence is outside [0, 1]");
         if (score <= confidenceThreshold)
             continue;
-        if (row[5] != std::floor(row[5]) || row[5] < 0 || row[5] >= yoloeClassNames().size())
+        if (row[5] != std::floor(row[5]) || row[5] < 0 || row[5] >= classCount)
             throw std::runtime_error("Invalid YOLOE class ID");
         const auto restore = [&](float coordinate, int padding, int extent) {
             return static_cast<float>(
@@ -175,6 +181,7 @@ std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
 std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
                               float confidenceThreshold, double *inferenceMs) {
     checkInput(input);
+    const auto classes = validateYoloeModel(session);
     const std::vector<int64_t> shape{1, 3, 640, 640};
     auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     // Tensor wraps input storage, which remains alive throughout the synchronous call.
@@ -189,7 +196,7 @@ std::vector<Detection> detect(Ort::Session &session, PreparedImage &input,
         *inferenceMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
                                                                  inferenceStart)
                            .count();
-    return decodeYoloeDetections(outputs[0], outputs[1], input, confidenceThreshold);
+    return decodeYoloeDetections(outputs[0], outputs[1], input, confidenceThreshold, classes.size());
 }
 
 // Draw boxes and labels onto an image.

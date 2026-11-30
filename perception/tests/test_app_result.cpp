@@ -33,6 +33,10 @@ int main() {
                "Searching for water bottle.");
         expect(makeAppResult({chair}, "toaster"), navigator::Status::unavailable, "not supported");
         expect(makeAppResult({}, " \t\n"), navigator::Status::invalidFrame, "target");
+        const std::vector<std::string> legacy(yoloeClassNames().begin(), yoloeClassNames().begin() + 15);
+        expect(makeAppResult({chair}, "chair", legacy), navigator::Status::found, "Chair");
+        expect(makeAppResult({chair}, "water bottle", legacy), navigator::Status::unavailable, "not supported");
+        expect(makeAppResult({waterBottle}, "water bottle", legacy), navigator::Status::invalidFrame, "Invalid");
         auto bad = chair;
         bad.classId = -1;
         expect(makeAppResult({bad, chair}, "chair"), navigator::Status::invalidFrame, "Invalid");

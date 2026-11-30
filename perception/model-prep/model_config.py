@@ -47,12 +47,12 @@ def require_file(path, description):
     return path
 
 
-def validate_classes(names):
+def validate_classes(names, allow_legacy=False):
     if isinstance(names, dict):
-        if set(names) != set(range(len(CLASSES))):
+        if set(names) != set(range(len(names))):
             raise ValueError("Model vocabulary has unexpected class IDs; rerun preparation")
-        names = [names[i] for i in range(len(CLASSES))]
-    if list(names) != list(CLASSES):
+        names = [names[i] for i in range(len(names))]
+    if list(names) != list(CLASSES) and not (allow_legacy and list(names) == list(CLASSES[:15])):
         raise ValueError("Model vocabulary differs from model_config.CLASSES; rerun preparation")
 
 

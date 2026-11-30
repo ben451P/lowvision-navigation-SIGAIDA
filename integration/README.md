@@ -51,6 +51,18 @@ Live guidance older than two seconds is rejected; Stop/background/tracking loss 
 guidance. Slow inference may therefore yield no usable guidance, which must be measured
 with the actual model. No performance target is asserted from compile-only checks.
 
+## November 30 model integration
+
+The supplied 15-class export is installed and exercised by the live companion.
+See [model validation](MODEL_VALIDATION.md) for its hash, contract, supported classes,
+Python/C++ comparisons, and Xcode sample-photo verification. The 23-class path remains
+supported; loaded model metadata determines which targets are available.
+
+`POST /sample` runs real inference on `perception/assets/original.png`, returning
+`source=sample` and an explicit sample-photo message. Swift validates that source
+and displays the result without ARKit capture, enabling a real-model simulator demo.
+The endpoint is disabled in replay mode. `/health` now also returns loaded classes.
+
 ## November 29 integration update
 
 Fetched all ten upstream branches and tags. The new `origin/spatial` commit `ee65a33`
@@ -123,7 +135,7 @@ start a test companion subprocess, and terminate it afterward.
 
 ## Acceptance once artifacts arrive
 
-1. Verify the supplied ONNX SHA-256/manifest and 23-class vocabulary. Run the known
+1. Verify the supplied ONNX SHA-256/manifest and supported 15- or 23-class vocabulary. Run the known
    reference image through `detect_image` and `integration.demo`, compare expected
    boxes/classes/scores, then perform the real-model parity checks in the perception guide.
 2. Cache the agreed personal encoder and dependencies. Enroll held-out objects using

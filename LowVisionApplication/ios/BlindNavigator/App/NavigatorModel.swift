@@ -138,6 +138,28 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
 
     func repeatGuidance() { feedback.announce(message, force: true) }
 
+    func testSamplePhoto() {
+        guard !running, !starting, !busy else { return }
+        busy = true
+        generation = UUID()
+        let token = generation
+        let endpoint = companionURL, pairing = pairingToken
+        let body: [String: Any] = ["sessionID": UUID().uuidString, "frameID": UInt64(1)]
+        message = "Running the real detector on the sample photo…"
+        worker.async { [weak self] in
+            guard let self else { return }
+            let result = self.companion.request(endpoint: endpoint, token: pairing, path: "sample", body: body)
+            DispatchQueue.main.async {
+                self.busy = false
+                guard self.generation == token else { return }
+                self.message = result.message
+                self.tracking = "Sample photo · camera off"
+                self.diagnostics = "Real model inference on the repository sample · no live camera or depth"
+                self.feedback.announce(result.message, force: true)
+            }
+        }
+    }
+
     func enrollView() {
         guard running, !demoMode, !companionReplay, !personalName.isEmpty else { return }
         enrollNextFrame = true

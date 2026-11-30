@@ -6,7 +6,7 @@ Team branches track their fetched upstream commits; integration edits stay on th
 
 The demo uses an **iPhone interface with a local Mac companion**. The Mac runs the
 team's C++ detector and Python recognition/hazard modules. Replay works now without
-model downloads; real camera inference needs the model assets listed below.
+model downloads. The supplied 15-class ONNX model is now installed and verified for real inference; personal recognition still needs its separate encoder.
 
 ## Try it now: no model files required
 
@@ -41,7 +41,25 @@ open LowVisionApplication/ios/BlindNavigator.xcodeproj
 The original **Demo mode** remains a separate, offline scripted UI demonstration.
 Companion replay takes precedence when enabled. Neither replay mode uses the camera.
 
-## Live iPhone demo after the team supplies weights
+## Real model: simulator check and live iPhone demo
+
+The supplied ONNX + manifest have been installed under `perception/models/`, with
+original files preserved. This is the validated **15-class** export. To install the
+same handoff on another checkout, keep both files together and run:
+
+```bash
+python3 -m integration.model_assets /path/to/yoloe-26n-seg.onnx
+```
+
+The installer verifies the manifest/hash and refuses to overwrite a different model.
+The companion also checks provenance and the loaded vocabulary on every startup.
+
+After starting the live companion below, run the Xcode app, enter its URL/token,
+and tap **Test real model on sample photo**. This works in the simulator and runs
+actual inference on the repository sample without requesting a camera. It should
+report **Sample photo: person detected ahead, distance unavailable**. It is separate
+from both scripted demo and synthetic pipeline replay.
+
 
 Build the existing detector with OpenCV and ONNX Runtime installed (this Mac already
 has both; other machines can follow `perception/README.md`):
@@ -53,9 +71,15 @@ python3 -m integration.server --model perception/models/yoloe-26n-seg.onnx --hos
 ```
 
 Turn **both** demo switches off. Keep the phone upright in portrait orientation.
-Start finding and allow camera/local-network access. Choose a supported category,
-for example `water bottle`, `keys`, `chair`, or `person`. The worker checks the exact
-23-class model contract on startup and keeps the ONNX session loaded between frames.
+Start finding and allow camera/local-network access. Choose `person`, `chair`, or
+`table` for the supplied model (change the default `water bottle` target for live use).
+Its full vocabulary is: person, chair, table, door, towel, backpack, stairs, curb,
+pole, bicycle, car, crosswalk, trash can, traffic cone, elevator.
+
+Both known 15-class and 23-class exports are supported with exact metadata checking.
+The worker advertises only the vocabulary of the loaded model and keeps the ONNX
+session loaded between frames. Water bottles, keys, wallets, phones, mugs, eyeglasses,
+shoes and umbrellas require the newer 23-class export.
 It refuses missing or incompatible models; it never silently substitutes replay.
 
 Images and depth are sent to the paired Mac over local HTTP. Use a trusted demo
@@ -92,25 +116,25 @@ python3 -m venv .venv
 ```
 
 The encoder may download public weights on first initialization; prepare its cache
-before the demo. In the app, set a category (e.g. `keys`) and a personal name (e.g.
-`my keys`). Start live mode, show exactly one object of that category, and tap
+before the demo. In the app, set a category supported by the loaded detector (e.g.
+`backpack`) and a personal name (e.g. `my backpack`). Start live mode, show exactly one object of that category, and tap
 **Save enrollment view**. Repeat for 3–5 different views. Search subsequently with
 the same personal name. An unrecognized personal item does **not** fall back to
 claiming that any object in that category belongs to the user. Existing matching
 thresholds are experimental. Changing the encoder requires re-enrollment.
 
-## Assets required from the teams
+## Model availability and remaining assets
 
 | Section blocked | Required handoff | Destination / configuration |
 |---|---|---|
-| Live C++ perception and live iPhone guidance | The **23-class** `yoloe-26n-seg.onnx`, with embedded metadata matching `perception/model-prep/model_config.py`; export manifest, SHA-256, and a known image + expected detections | `perception/models/yoloe-26n-seg.onnx`, or pass another path with `--model` |
+| Live C++ perception and live iPhone guidance | **15-class model supplied, installed and validated.** The newer 23-class export is optional for the additional household-item categories | `perception/models/yoloe-26n-seg.onnx` plus its `.manifest.json`, or pass another path with `--model` |
 | Personal-item recognition | Confirm the chosen encoder and exact checkpoint/preprocessing revision. The integrated default is **MobileCLIP2-S0 / dfndr2b**, not the earlier MobileCLIP-S0 experiment. Supply any custom weights, or pre-download the named public weights; provide example enrollment and held-out images | Encoder cache on the Mac; `--embedder mobileclip2-s0` (or the supported agreed model) and a fresh `--personal-db` |
 | Spatial mapping | Available and integrated from `origin/spatial` | Team C++ back-projection, world transform, SQLite schema and insert/update functions run through `spatial_companion`; build commands above |
 | Entirely on-device iPhone inference | iOS-compatible inference libraries/model packaging and exported mobile personal encoder | Not part of this Mac-assisted demo; the existing C++ iOS bridge is retained as a future on-device seam |
 
-The perception export must match the current 23 labels, not an older 15-label model.
-The exported file itself is sufficient for inference; the manifest/reference results
-are needed to verify its provenance and known-image behavior. No weights are committed.
+Deployment requires the ONNX file and matching manifest. The known 15-class and
+23-class vocabularies are accepted; arbitrary or reordered labels are rejected.
+Weights remain local and Git-ignored. See [model validation](integration/MODEL_VALIDATION.md).
 
 ## Validation and limits
 

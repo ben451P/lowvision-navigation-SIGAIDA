@@ -59,11 +59,16 @@ if(BUILD_TESTING)
     # Optional real-model parity test: requires the model-prep Python environment
     # and the locally exported ONNX + manifest (neither is downloaded by CMake).
     set(SIGAIDA_TEST_PYTHON "" CACHE FILEPATH "Python interpreter with model-prep dependencies")
+    option(SIGAIDA_TEST_ALLOW_LEGACY "Validate the supported 15-class deployment export" OFF)
+    set(sigaida_parity_options)
+    if(SIGAIDA_TEST_ALLOW_LEGACY)
+        list(APPEND sigaida_parity_options --allow-legacy)
+    endif()
     if(SIGAIDA_TEST_PYTHON AND SIGAIDA_BUILD_DEMOS)
         add_test(NAME yoloe_cpp_python_parity
             COMMAND "${SIGAIDA_TEST_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_cpp.py"
                 --runner $<TARGET_FILE:test_yoloe> --cli $<TARGET_FILE:detect_image>
-                --camera $<TARGET_FILE:detect_camera>)
+                --camera $<TARGET_FILE:detect_camera> ${sigaida_parity_options})
         set_tests_properties(yoloe_cpp_python_parity PROPERTIES TIMEOUT 180)
     elseif(SIGAIDA_TEST_PYTHON)
         message(STATUS "Skipping C++/Python CLI parity: SIGAIDA_BUILD_DEMOS is OFF")

@@ -1,6 +1,7 @@
 """Compare the C++ pipeline with Python ONNX Runtime on the real SIGAIDA export."""
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -25,6 +26,7 @@ def main():
     parser.add_argument("--cli", required=True, type=Path)
     parser.add_argument("--camera", required=True, type=Path)
     parser.add_argument("--models-dir", type=Path)
+    parser.add_argument("--allow-legacy", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "model-prep"))
@@ -34,13 +36,13 @@ def main():
     import numpy as np
     import onnx
     import onnxruntime as ort
-    from ultralytics.data.augment import LetterBox
 
     model = (args.models_dir or root / "models") / ONNX_NAME
     graph = onnx.load(str(model))
     onnx.checker.check_model(graph)
-    validate_contract(graph)
-    validate_manifest(model, model.with_suffix(".manifest.json"))
+    validate_contract(graph, allow_legacy=args.allow_legacy)
+    validate_manifest(model, model.with_suffix(".manifest.json"), allow_legacy=args.allow_legacy)
+    CLASSES = json.loads(model.with_suffix(".manifest.json").read_text())["classes"]
     session = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
     image = cv2.imread(str(root / "assets" / "original.png"))
     if image is None:
@@ -53,7 +55,13 @@ def main():
                              ("portrait", cv2.resize(image, (641, 1280)))]:
             image_path = folder / f"{name}.png"
             cv2.imwrite(str(image_path), source)
-            padded = LetterBox(new_shape=(640, 640), auto=False)(image=source)
+            # Reproduce the pinned static LetterBox contract without loading torch.
+            h, w = source.shape[:2]
+            gain = min(640 / w, 640 / h)
+            rw, rh = max(round(w * gain), 1), max(round(h * gain), 1)
+            left, top = (640 - rw) // 2, (640 - rh) // 2
+            padded = cv2.copyMakeBorder(cv2.resize(source, (rw, rh), interpolation=cv2.INTER_LINEAR_EXACT), top, 640-rh-top,
+                                        left, 640-rw-left, cv2.BORDER_CONSTANT, value=(114,114,114))
             tensor = np.ascontiguousarray(padded[:, :, ::-1].transpose(2, 0, 1)[None],
                                           dtype=np.float32) / 255
             predictions, prototypes = session.run(None, {"images": tensor})

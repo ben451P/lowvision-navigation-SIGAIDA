@@ -82,7 +82,7 @@ int main(int argc, char *argv[]) {
             Ort::SessionOptions options;
             const std::filesystem::path modelPath{argv[2]};
             Ort::Session session(environment, modelPath.c_str(), options);
-            validateYoloeModel(session);
+            const auto classes = validateYoloeModel(session);
 
             // VideoCapture owns the camera and releases it when it leaves scope.
             cv::VideoCapture camera(cameraIndex);
@@ -130,7 +130,7 @@ int main(int argc, char *argv[]) {
                     const auto detections = detect(session, input, 0.25f, &inferenceMs);
                     const auto detected = std::chrono::steady_clock::now();
                     totalInferenceMs += inferenceMs;
-                    drawDetections(frame, detections, yoloeClassNames());
+                    drawDetections(frame, detections, classes);
                     cv::imshow(window, frame);
                     ++processed;
                     const int key = cv::waitKey(1);
@@ -162,13 +162,13 @@ int main(int argc, char *argv[]) {
             const auto detections = detect(session, input);
             std::cout << "Detections: " << detections.size() << '\n';
             for (const auto &d : detections)
-                std::cout << "  " << yoloeClassNames()[d.classId] << " (class " << d.classId
+                std::cout << "  " << classes[d.classId] << " (class " << d.classId
                           << ") confidence " << d.confidence << " box [" << d.box.x << ','
                           << d.box.y << ',' << d.box.width << ',' << d.box.height << "]\n";
             // The frame owns its pixels after capture, so the camera can be released
             // before drawing and waiting for the user to close the result window.
             camera.release();
-            drawDetections(frame, detections, yoloeClassNames());
+            drawDetections(frame, detections, classes);
             cv::namedWindow(window, cv::WINDOW_NORMAL);
             windowCreated = true;
             cv::imshow(window, frame);

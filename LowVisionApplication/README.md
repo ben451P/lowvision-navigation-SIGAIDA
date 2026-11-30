@@ -13,6 +13,10 @@ Three explicit modes are available:
   sends these to the paired Mac. The Mac runs C++ perception, optional personal
   recognition, hazard priority and location memory; iOS presents speech/haptics.
 
+**Test real model on sample photo** runs the installed detector on a saved image
+through the companion; it works in the simulator with the camera off and explicitly
+labels its output as a sample photo.
+
 Companion URL and token are entered in the app. `127.0.0.1` is for the simulator;
 use the Mac's Wi-Fi IP or `.local` hostname on a real phone. Frames leave the phone
 for the Mac in live mode. Personal enrollment is available when a personal name

@@ -49,24 +49,24 @@ int main(int argc, char *argv[]) {
         Ort::SessionOptions options;
         const std::filesystem::path modelPath{argv[1]};
         Ort::Session session(environment, modelPath.c_str(), options);
-        validateYoloeModel(session);
+        const auto classes = validateYoloeModel(session);
         auto input = preprocessRgbChw(image);
         const auto detections = detect(session, input);
         std::cout << "Detections: " << detections.size() << '\n';
         for (const auto &detection : detections)
-            std::cout << "  " << yoloeClassNames()[detection.classId] << " (class "
+            std::cout << "  " << classes[detection.classId] << " (class "
                       << detection.classId << ") confidence " << detection.confidence << " box ["
                       << detection.box.x << ',' << detection.box.y << ',' << detection.box.width
                       << ',' << detection.box.height << "]\n";
 
         // imwrite saves the annotated original-size image; its directory must exist.
-        drawDetections(image, detections, yoloeClassNames());
+        drawDetections(image, detections, classes);
         if (!cv::imwrite(argv[3], image)) {
             std::cerr << "Could not save image: " << argv[3] << '\n';
             return 1;
         }
         if (argc == 5) {
-            const auto result = makeAppResult(detections, argv[4]);
+            const auto result = makeAppResult(detections, argv[4], classes);
             std::cout << "App result:\n"
                       << "  status: " << statusName(result.status) << '\n'
                       << "  message: " << result.message << '\n'

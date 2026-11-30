@@ -62,7 +62,7 @@ final class CompanionClient {
                     result.message = "Mismatched frame response. Guidance unavailable."
                     return result
                 }
-                guard (json["source"] as? String) == (path == "replay" ? "replay" : "live") else {
+                guard (json["source"] as? String) == (path == "replay" ? "replay" : path == "sample" ? "sample" : "live") else {
                     result.message = "Companion mode mismatch. Guidance unavailable."
                     return result
                 }

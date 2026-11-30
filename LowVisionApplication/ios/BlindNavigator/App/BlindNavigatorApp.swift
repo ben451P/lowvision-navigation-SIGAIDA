@@ -25,6 +25,10 @@ struct NavigatorView: View {
                     TextField("Companion URL", text: $model.companionURL)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Pairing token from Mac terminal", text: $model.pairingToken)
+                    Button("Test real model on sample photo") { model.testSamplePhoto() }
+                        .frame(minHeight: 44)
+                    Text("The sample check detects a person in a saved photo. It does not use your camera.")
+                        .font(.callout)
                     TextField("Personal item name (optional)", text: $model.personalName)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("For live use, turn off both demo switches. Keep the phone upright. Use the same trusted Wi-Fi network as the Mac.")

@@ -14,7 +14,7 @@ struct Detection {
 
 // Ordered SIGAIDA vocabulary. validateYoloeModel checks model metadata against it.
 const std::vector<std::string> &yoloeClassNames();
-void validateYoloeModel(Ort::Session &session);
+std::vector<std::string> validateYoloeModel(Ort::Session &session);
 
 // Decode [1,300,38] xyxy/confidence/class/mask rows and validate [1,32,160,160]
 // prototypes. Returns one binary mask per retained detection, including empty masks.
@@ -22,7 +22,8 @@ void validateYoloeModel(Ort::Session &session);
 std::vector<Detection> decodeYoloeDetections(const Ort::Value &predictions,
                                              const Ort::Value &prototypes,
                                              const PreparedImage &input,
-                                             float confidenceThreshold = 0.25f);
+                                             float confidenceThreshold = 0.25f,
+                                             size_t classCount = 23);
 
 // Optionally report session.Run duration in milliseconds; decoding is not included.
 // Session must pass validateYoloeModel before inference. Input storage stays alive during Run.

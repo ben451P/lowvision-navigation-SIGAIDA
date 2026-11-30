@@ -88,6 +88,11 @@ void unitTests() {
     rows[2] = 1000;
     rows[5] = 22;
     require(decode()[0].classId == 22, "Last supported class was not decoded");
+    rejects([&] { decodeYoloeDetections(predictions, prototypes, input, 0.25f, 15); },
+            "Legacy model accepted a newer class ID");
+    rows[5] = 14;
+    require(decodeYoloeDetections(predictions, prototypes, input, 0.25f, 15)[0].classId == 14,
+            "Legacy model rejected its final class");
     rows[5] = 23;
     rejects(decode, "Out-of-vocabulary class accepted");
     rows[5] = 1.5f;
@@ -264,6 +269,7 @@ void integrationTest(char **argv) {
     float maxError = 0;
     for (size_t i = 0; i < expectedInput.size(); ++i)
         maxError = std::max(maxError, std::abs(expectedInput[i] - input.pixels[i]));
+    if (maxError >= 1e-7f) std::cerr << "Maximum preprocessing difference: " << maxError << '\n';
     require(maxError < 1e-7f, "C++ letterboxed tensor differs from Python");
     Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "test_yoloe");
     Ort::SessionOptions options;

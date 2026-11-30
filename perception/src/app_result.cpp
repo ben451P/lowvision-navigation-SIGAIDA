@@ -7,7 +7,8 @@
 // detections: the detected objections, target: the targe the user wants to find.
 // Return: found, searching (target type supported but not found), unavailable (not support).
 navigator::Result makeAppResult(const std::vector<Detection> &detections,
-                                const std::string &target) {
+                                const std::string &target,
+                                const std::vector<std::string> &classes) {
     const auto first = target.find_first_not_of(" \t\r\n\f\v");
     if (first == std::string::npos)
         return {navigator::Status::invalidFrame, "Enter a target object.", -1};
@@ -16,7 +17,6 @@ navigator::Result makeAppResult(const std::vector<Detection> &detections,
         if (c >= 'A' && c <= 'Z')
             c = static_cast<char>(c - 'A' + 'a');
 
-    const auto &classes = yoloeClassNames();
     const auto match = std::find(classes.begin(), classes.end(), name);
     const auto classId = static_cast<int>(match - classes.begin());
 

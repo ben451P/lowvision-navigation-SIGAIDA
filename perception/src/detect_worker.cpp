@@ -11,11 +11,11 @@ int main(int argc, char **argv) {
         options.SetIntraOpNumThreads(2);
         const std::filesystem::path path(argv[1]);
         Ort::Session session(env, path.c_str(), options);
-        validateYoloeModel(session);
+        const auto classes = validateYoloeModel(session);
         std::cout << "{\"ready\":true,\"classes\":[";
-        for (size_t i = 0; i < yoloeClassNames().size(); ++i) {
+        for (size_t i = 0; i < classes.size(); ++i) {
             if (i) std::cout << ',';
-            std::cout << '\"' << yoloeClassNames()[i] << '\"';
+            std::cout << '\"' << classes[i] << '\"';
         }
         std::cout << "]}" << std::endl;
         std::string filename;
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
                 for (size_t i = 0; i < detections.size(); ++i) {
                     const auto &d = detections[i];
                     if (i) std::cout << ',';
-                    std::cout << "{\"class\":\"" << yoloeClassNames()[d.classId]
+                    std::cout << "{\"class\":\"" << classes[d.classId]
                               << "\",\"conf\":" << d.confidence << ",\"bbox\":["
                               << d.box.x << ',' << d.box.y << ',' << d.box.x + d.box.width
                               << ',' << d.box.y + d.box.height << "]}";

@@ -11,11 +11,13 @@ import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from integration.pipeline import Pipeline, REPLAY_CLASSES, replay_frame, canonical
+from integration.model_assets import deployment_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 class Detector:
     def __init__(self, model, worker):
+        manifest = deployment_manifest(model)
         self.proc = subprocess.Popen([str(worker), str(model)], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, text=True, bufsize=1)
         try:
@@ -23,6 +25,8 @@ class Detector:
             if not ready.get('ready'):
                 raise RuntimeError('Detector did not initialize')
             self.classes = ready['classes']
+            if self.classes != manifest['classes']:
+                raise ValueError('Model metadata and manifest vocabularies differ')
         except Exception:
             self.close()
             raise
@@ -55,6 +59,8 @@ class Detector:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
+        self.proc.stdin.close()
+        self.proc.stdout.close()
 
 class Recognition:
     """Use the latest team's encoder, negative-example matching and SQLite store."""
@@ -118,6 +124,14 @@ class Runtime:
             frame = replay_frame(int(body.get('step', 0)), body['sessionID'],
                                  int(body['frameID']), time.monotonic())
             return self.pipeline.process(frame, body.get('target', 'bottle'), REPLAY_CLASSES)
+        if path == '/sample':
+            result = self.handle('/frame', dict(
+                image=base64.b64encode((ROOT/'perception/assets/original.png').read_bytes()).decode(),
+                sessionID=body['sessionID'], frameID=body['frameID'], timestamp=time.monotonic(),
+                target='person', trackingNormal=True))
+            result['source'] = 'sample'
+            result['message'] = 'Sample photo: ' + result['message']
+            return result
         if path not in ('/frame', '/enroll'):
             raise ValueError('Unknown endpoint')
         if self.replay or not self.detector:
@@ -176,7 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             return self.send_json(401, {'error': 'Pairing token required'})
         self.send_json(200, dict(mode='replay' if self.server.runtime.replay else 'live',
-                                 recognition=self.server.runtime.recognition is not None))
+                                 recognition=self.server.runtime.recognition is not None,
+                                 classes=REPLAY_CLASSES if self.server.runtime.replay else self.server.runtime.detector.classes))
 
     def do_POST(self):
         if not self.authorized():
@@ -218,6 +233,8 @@ def main():
         server.token = os.getenv('SIGAIDA_TOKEN') or secrets.token_hex(4)
         print(f"Companion ready ({'REPLAY — simulated measurements' if args.replay else 'LIVE'}), port {args.port}", flush=True)
         print(f'Pairing token: {server.token}', flush=True)
+        if detector:
+            print('Supported targets: '+', '.join(detector.classes), flush=True)
         print('For iPhone use --host 0.0.0.0 and the Mac Wi-Fi IP on a trusted network.', flush=True)
         server.serve_forever()
     except KeyboardInterrupt:

@@ -27,7 +27,8 @@ PreparedImage preprocessRgbChw(const cv::Mat &bgr) {
     const int left = (640 - resizedSize.width) / 2;
     const int top = (640 - resizedSize.height) / 2;
     cv::Mat resized, padded, rgb, normalized;
-    cv::resize(bgr, resized, resizedSize, 0, 0, cv::INTER_LINEAR);
+    // Bit-exact bilinear resize avoids one-byte differences between OpenCV CPU backends.
+    cv::resize(bgr, resized, resizedSize, 0, 0, cv::INTER_LINEAR_EXACT);
     cv::copyMakeBorder(resized, padded, top, 640 - resizedSize.height - top, left,
                        640 - resizedSize.width - left, cv::BORDER_CONSTANT,
                        cv::Scalar(114, 114, 114));
