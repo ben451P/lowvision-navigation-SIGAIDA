@@ -1,5 +1,8 @@
 """Compare the C++ pipeline with Python ONNX Runtime on the real SIGAIDA export."""
 
+# This script drives the C++ integration test. It runs the model in Python and
+# saves the input tensor and detections as reference files for the C++ runner.
+
 import argparse
 from pathlib import Path
 import subprocess
@@ -76,6 +79,8 @@ def main():
             tensor.tofile(tensor_path)
             rows.astype(np.float32).tofile(rows_path)
             print(name)
+            # Passing these four arguments selects integrationTest() in test_yoloe.cpp.
+            # It runs the same model and image and compares against both reference files.
             run([args.runner, model, image_path, tensor_path, rows_path])
 
         output = folder / "detections.png"

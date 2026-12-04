@@ -13,15 +13,20 @@ void check(bool condition, const char *message) {
 void expect(const navigator::Result &result, navigator::Status status, const char *text) {
     check(result.status == status, "Wrong app status");
     check(result.message.find(text) != std::string::npos, "Missing user-facing explanation");
+    // A detection from the image alone leaves distance unknown, represented by -1.
     check(result.distanceMeters == -1, "Detection must not invent distance");
 }
 } // namespace
 
 int main() {
     try {
+        // Feed fake detections into makeAppResult() to test the app response after decoding.
         const Detection chair{{10, 20, 30, 40}, 0.9f, 1, {}};
         const Detection person{{1, 2, 3, 4}, 0.8f, 0, {}};
         const Detection waterBottle{{10, 20, 30, 40}, 0.9f, 15, {}};
+
+        // A supported target is found when its class appears and searching when it is absent.
+        // Also check that capitalization and whitespace around the target do not affect a match.
         expect(makeAppResult({person, chair}, "chair"), navigator::Status::found,
                "detected in the current image");
         expect(makeAppResult({chair}, " \tCHAIR\r\n"), navigator::Status::found, "Chair");
@@ -31,7 +36,12 @@ int main() {
                "Water bottle detected in the current image.");
         expect(makeAppResult({chair}, "water bottle"), navigator::Status::searching,
                "Searching for water bottle.");
+
+        // A target outside the model's supported classes returns unavailable.
         expect(makeAppResult({chair}, "toaster"), navigator::Status::unavailable, "not supported");
+
+        // A blank target or a malformed detection returns invalidFrame. A bad detection
+        // invalidates the frame even if another detection matches the target.
         expect(makeAppResult({}, " \t\n"), navigator::Status::invalidFrame, "target");
         auto bad = chair;
         bad.classId = -1;
