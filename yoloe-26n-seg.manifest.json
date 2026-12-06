@@ -1,0 +1,45 @@
+{
+  "classes": [
+    "person",
+    "chair",
+    "table",
+    "door",
+    "towel",
+    "backpack",
+    "stairs",
+    "curb",
+    "pole",
+    "bicycle",
+    "car",
+    "crosswalk",
+    "trash can",
+    "traffic cone",
+    "elevator"
+  ],
+  "export_settings": {
+    "format": "onnx",
+    "imgsz": 640,
+    "batch": 1,
+    "dynamic": false,
+    "nms": false,
+    "simplify": false,
+    "device": "cpu",
+    "opset": 18,
+    "quantize": null
+  },
+  "versions": {
+    "ultralytics": "8.4.189",
+    "onnx": "1.23.2",
+    "torch": "2.14.1",
+    "torchvision": "0.29.1",
+    "numpy": "2.5.4",
+    "onnxruntime": "1.31.1",
+    "opencv-python": "5.0.0.93",
+    "clip": "1.0"
+  },
+  "artifacts": {
+    "yoloe-26n-seg.onnx": "39c5a5daefd4a301193b7701f38f90c3f0b7f1ff3a07d36009b1af0ba58b051c",
+    "yoloe-26n-seg.pt": "1741c1f8da3cea47e2c01829c334a50dc0b9bbd05e685b90a3ce84fae32c8c1b",
+    "sigaida_vocab.npz": "c0012ee2711f5175984ae5a2853bd18916ef7adc69b5578a74ca2cd5c02a4a5b"
+  }
+}

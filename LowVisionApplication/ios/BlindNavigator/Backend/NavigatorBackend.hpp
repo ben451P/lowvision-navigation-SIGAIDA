@@ -2,33 +2,58 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace navigator {
 // Borrowed views: valid only during Backend::process. Strides are BYTES.
 struct Plane {
-    const void* data = nullptr;
+    const void *data = nullptr;
     std::size_t width = 0, height = 0, bytesPerRow = 0;
 };
 struct Frame {
     std::string sessionID;
     std::uint64_t frameID = 0;
     double timestamp = 0; // ARFrame monotonic seconds, not Unix time.
-    Plane y, cbcr; // Native, unrotated 420f/420v NV12; CbCr interleaved.
+    double wallTime = 0; // Unix seconds for durable last-seen timestamps.
+    Plane y, cbcr;        // Native, unrotated 420f/420v NV12; CbCr interleaved.
     std::uint32_t pixelFormat = 0;
-    Plane depth, confidence; // Optional Float32 meters / UInt8 (0,1,2).
+    Plane bgra; // Upright portrait BGRA, rendered by Core Image with camera color metadata.
+    Plane depth, confidence;               // Optional Float32 meters / UInt8 (0,1,2).
     std::array<float, 16> cameraToWorld{}; // Column-major, meters.
-    std::array<float, 9> intrinsics{}; // Column-major, native image pixels.
+    std::array<float, 9> intrinsics{};     // Column-major, native image pixels.
     bool trackingNormal = false;
 };
 enum class Status { unavailable, searching, found, hazard, invalidFrame };
 struct Result {
     Status status = Status::unavailable;
-    std::string message = "Backend not connected. Camera data reached the C++ adapter.";
+    std::string message = "On-device models are not loaded.";
     double distanceMeters = -1; // Unknown; never substitute zero.
+    std::vector<double> targetWorld;
+    std::vector<double> doorWorld; // Closest measured door candidate, not proof of an opening.
 };
+struct SavedItem { std::string name, category; int views, negatives; };
+struct SavedLocation { std::string room, identity, category, personal; double x, y, z, seen; };
 class Backend {
-public:
-    Result process(const Frame& frame, const std::string& target);
+  public:
+    Backend();
+    ~Backend();
+    Backend(const Backend &) = delete;
+    Backend &operator=(const Backend &) = delete;
+    void configure(const std::string &detector, const std::string &encoder,
+                   const std::string &encoderIdentity, const std::string &database,
+                   const std::string &spatialSchema);
+    std::vector<std::string> classes() const;
+    void resetMotion();
+    std::vector<SavedItem> savedItems() const;
+    std::vector<SavedLocation> savedLocations() const;
+    Result sample(const std::string &imagePath);
+    Result process(const Frame &frame, const std::string &target, const std::string &personal = "",
+                   int enrollment = 0);
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
 };
-}
+} // namespace navigator

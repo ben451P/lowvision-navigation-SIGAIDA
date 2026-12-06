@@ -27,6 +27,8 @@ int main() {
     auto bad = f; bad.y.data = nullptr; invalid(bad);
     bad = f; bad.cbcr.bytesPerRow = 1; invalid(bad);
     bad = f; bad.depth.bytesPerRow = 2; invalid(bad);
+    bad = f; bad.y.width = 8194; invalid(bad);
+    bad = f; bad.depth.height = 8193; invalid(bad);
     bad = f; bad.confidence.width = 3; invalid(bad);
     bad = f; bad.depth = {}; invalid(bad);
     bad = f; bad.timestamp = std::numeric_limits<double>::quiet_NaN(); invalid(bad);

@@ -1,0 +1,283 @@
+# Standalone iPad implementation
+
+Branch: `codex/ipad-on-device`, based on `codex/demo-integration`.
+
+The app now executes the full live runtime locally. It bundles the validated detector,
+MobileCLIP2 image encoder, ONNX Runtime, OpenCV, and spatial schema. Personal embeddings
+and spatial sightings are stored in Application Support on the device. Named room
+ARWorldMaps restore the coordinate space across app launches. No app network permissions or HTTP client are used.
+The Mac is needed to build/sign/install, not to run an installed development build
+while its provisioning remains valid.
+
+## Changes by team
+
+| Team / existing work | What changed | What was preserved |
+|---|---|---|
+| Frontend | Activated the Swift → Objective-C++ → C++ live path; removed pairing/replay controls; enabled iPad device family; added loaded-vocabulary picker, on-device model loading/integrity checks, personal enrollment and lookalike controls. | SwiftUI, ARKit frame/pose/depth capture, accessibility labels, speech/haptics, one-frame-in-flight limit, 5 Hz submission ceiling, two-second stale-result rejection, Stop/background/tracking checks, explicit scripted demo. |
+| Perception | Linked the original `preprocess.cpp` and `detector.cpp` directly into the iOS target; added build-time native dependency/model staging and mobile tests. Camera conversion now uses Core Image directly rather than JPEG over HTTP. | No edits to detector/preprocessor behavior or weights: RGB float32 CHW, centered 640×640 letterbox with 114 padding, exact tensor/metadata validation, existing 15/23-class vocabulary checks, boxes and mask reconstruction, no added NMS. |
+| Personal recognition / ML | Exported `MobileCLIP2-S0 / dfndr2b` image encoder to ONNX; ported crop, resize/center crop, normalization, cosine matching, enrollment, negative examples, and SQLite persistence to `PersonalRecognition.cpp`. | Same public checkpoint, 12% crop padding and 8-pixel minimum, 256×256 RGB preprocessing, normalized embeddings, max similarity over saved views, 0.6 default threshold, strict positive-over-negative rule, 30-negative cap. Python experiments remain unchanged. |
+| Hazard detection | Ported the active companion's `hazard/hazard_filter.py` decision rules into `MobilePipeline.cpp`. | Same hazard classes, .25 confidence threshold, central 30–70% corridor, <1 m near threshold, no-depth bottom/height heuristic, confidence tie ordering, near in-path hazard priority. Other hazard training/experiments remain unchanged. |
+| Spatial | Compiled `spatial.cpp`, `database.cpp`, and `companion_bridge.cpp` directly into iOS; added a shared C ABI header. | Team back-projection, ARKit axis signs/world transform, SQLite objects schema, insert/update functions, transaction behavior. No algorithm rewrite. |
+| Integration | Ported `integration/pipeline.py` orchestration to C++; replaced subprocesses, temporary JPEGs and HTTP with direct calls. | Native-to-portrait coordinate convention, high-confidence 3×3 median depth with at least 3 samples, measured Euclidean range, personal/category identity separation, vocabulary rejection. Persistent room recall replaces the old 30-second window. Python companion remains usable separately. |
+
+Explicit differences:
+
+- Personal enrollment belongs to this device. Existing Mac enrollments are not copied.
+  Encoder identity includes the exported model SHA-256, preventing accidental comparison
+  across exports. Re-enrollment is required after changing the encoder.
+- Input frames avoid JPEG compression. Exact live detector outputs may therefore differ
+  slightly from the former lossy transport path.
+- Spatial storage now keeps the latest observation per identity and room on disk.
+  A fresh map gets a new room ID; coordinates are reused only after restoring that
+  room’s ARWorldMap and reaching normal tracking. The legacy companion is unchanged.
+- The C++ hazard port computes only the urgent near/in-path decision consumed by the UI;
+  it does not expose the companion's full diagnostic list of medium/far hazards.
+- The current model has 15 categories, so keys/bottles/phones cannot be selected yet.
+  The separately validated 23-class model remains supported when supplied with its manifest.
+- CPU inference with two threads is the initial implementation. Neural Engine/CoreML
+  acceleration and physical-device latency/thermal performance have not been established.
+- Instance masks are still reconstructed by the unchanged detector. Depth sampling retains
+  the companion's box-center approach; it does not claim mask-aware depth accuracy.
+- The image encoder is exported, not the text encoder; the live companion did not use text
+  encoding, temporal smoothing, or training/evaluation utilities either.
+
+## Build-time setup on another Mac
+
+Requires Xcode, CMake, Python, and the existing validated detector plus manifest under
+`perception/models/`. No changes to the source weights are made.
+
+```bash
+# From repository root. This Python environment is for exporting only.
+python3 -m venv /tmp/sigaida-mobile-export
+/tmp/sigaida-mobile-export/bin/pip install torch torchvision open_clip_torch==3.3.0 onnx onnxruntime
+/tmp/sigaida-mobile-export/bin/python LowVisionApplication/scripts/export_mobile_encoder.py
+python3 LowVisionApplication/scripts/prepare_ipad.py
+```
+
+The exporter downloads the team's public checkpoint on the build Mac, checks its
+preprocessing configuration, exports a fixed `[1,3,256,256]` float32 input and unit
+embedding output, compares ONNX with PyTorch on three images, and writes a hash manifest
+and native preprocessing fixture. Export-time assertions must not be disabled with
+Python `-O`. The exact tested tool versions are recorded in the generated manifest.
+
+`prepare_ipad.py` verifies the detector manifest with the team's validator, verifies
+the encoder hash/contract, downloads pinned native libraries with SHA-256 checks,
+stages resources and regenerates the Xcode project. ONNX Runtime 1.30.0 is extracted
+from Microsoft's official NuGet package; OpenCV is the official 4.12.0 iOS framework.
+The setup does not disable TLS verification. All large generated/downloaded files live
+in Git-ignored `ios/Vendor/` and `ios/BlindNavigator/Resources/` directories.
+
+For an Apple Silicon simulator, also run:
+
+```bash
+python3 LowVisionApplication/scripts/build_simulator_opencv.py
+```
+
+The official OpenCV framework lacks an arm64 simulator slice. This script builds
+core/imgproc/PNG decoding from the same pinned source release and packages device and
+simulator slices into an XCFramework. The simulator slice is sufficient for camera
+pixels and the bundled PNG sample; it intentionally does not include JPEG decoding.
+The generator uses the XCFramework when present. Without it, device builds work and
+simulator builds are Intel-only. Regeneration resets locally selected signing settings.
+
+Build and test:
+
+```bash
+LowVisionApplication/scripts/check.sh
+LowVisionApplication/scripts/compile_ios.sh
+# Optional arm64 simulator build after the simulator dependency step:
+xcodebuild -project LowVisionApplication/ios/BlindNavigator.xcodeproj \
+  -scheme BlindNavigator -sdk iphonesimulator -configuration Debug \
+  -derivedDataPath /tmp/SIGAIDA-ipad-simulator-arm64 ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+```
+
+PNG recompression is disabled in Xcode because its CgBI optimized PNGs are not readable
+by OpenCV. Model loading verifies both bundled hashes and checks loaded detector labels
+against the manifest. No replay or random encoder is substituted when a resource fails.
+
+## Install on your iPad
+
+1. Connect and unlock the iPad. Accept Trust and enable Developer Mode if prompted.
+2. Open `LowVisionApplication/ios/BlindNavigator.xcodeproj` in Xcode.
+3. Select the **BlindNavigator** target, **Signing & Capabilities**, and your team.
+   Add an Apple Account in Xcode Settings if none is available. Keep automatic signing.
+4. Choose the iPad as the run destination and press Run. After installation you can
+   disconnect the Mac and open **Blind Navigator** from the Home Screen.
+5. First use **Test real model on sample photo**. Then leave Demo mode off, choose a
+   category, tap **Start finding**, and grant camera access. Hold the iPad in portrait.
+6. For a personal item, enter a name, choose its category, start, show exactly one
+   candidate, and save 3–5 different enrollment views. A lookalike can be saved explicitly
+   using **Save lookalike (not mine)**. Searching never falls back to a generic item match.
+
+A raw unsigned `.app` or `.ipa` is not a downloadable iPad installer. This checkout
+produces the build; Xcode signing/provisioning is still required. TestFlight distribution
+would be a separate Apple Developer/App Store Connect step, not completed here.
+
+The local device inventory identifies the saved device as an 11-inch iPad Pro
+(3rd generation). It was unavailable during development, and no valid local signing
+identity was present. The user chose to install later.
+
+## Validation and remaining device checks
+
+- Host CTest: detector contracts, app-result contracts, existing real-model C++/Python
+  parity, mobile borrowed-frame validation, native hazard/depth/memory tests, and real
+  detector/encoder/enrollment integration tests.
+- Native portable pipeline passes AddressSanitizer and UndefinedBehaviorSanitizer.
+- Encoder export matches PyTorch on three images with maximum absolute embedding error
+  below `6.3e-7` for the generated artifact. Native resizing/channel handling plus ONNX
+  matches the Python image fixture with cosine similarity above `.999`.
+- Tests cover portrait depth reversal away from the image center, padded depth strides,
+  confidence rejection, hazard priority, missing distance, out-of-order frames, session
+  expiry/isolation, enrollment persistence, category conflicts, model separation and
+  strict lookalike rejection.
+- Physical arm64 iOS Release and Apple Silicon simulator Debug builds succeeded.
+  The unsigned Release app is approximately 94 MB on this Mac.
+- Simulator verification uses `--self-test` to run both bundled neural models and writes
+  its result to the app's Documents/self-test.txt. This is camera-free inference, not a
+  test of live ARKit depth or performance on physical hardware. The iPad Pro simulator
+  returned: “Sample photo: person detected; distance unavailable. Personal encoder verified.”
+  The iPad layout was also visually inspected.
+
+Still required on the physical iPad: confirm portrait camera/depth alignment and spoken
+left/right; verify no-depth behavior; test VoiceOver, audio and supported haptics; test
+Stop/restart/background/tracking loss; measure sustained latency, memory and heat; test
+personal items against held-out lookalikes. The existing matching/hazard thresholds are
+experimental. A successful sample or build is not validation of navigation safety.
+
+## December 4 device-feedback revision
+
+Routine speech now finishes before a fresh frame can replace it; camera frames are not
+queued for later speech. Full guidance remains on screen and Repeat guidance reads it
+on demand. Live target/hazard phrases are shortened, numeric jitter does not trigger
+new speech, unchanged guidance repeats at most every eight seconds, and new hazards
+can interrupt routine speech. Tracking-loss/unavailable explanations cancel old guidance
+once per transition, rather than restarting on every AR frame.
+
+The app checks Core Haptics hardware support. On iPad it explains that vibration is not
+available and offers sound cues instead (enabled by default on unsupported hardware).
+One short tone means a target, three mean a hazard; searching does not produce target
+cues. Sound cues and speech can be disabled separately. Test feedback cue lets the user
+check output, which follows media volume. Supported iPhones retain actual vibration.
+
+The Foundation-only feedback policy tests exercise routine-speech protection, hazard
+priority/cooldown, numeric-jitter suppression, repeat, and reset. Physical speech timing,
+VoiceOver interaction, and sound volume still need a follow-up iPad check.
+
+## Persistent memory and saved items (December 6 update)
+
+Reviewed the project Google Doc (including Spatial Navigation Week 4) and refreshed
+team branches. `origin/spatial` remains `ee65a33`: projection, object table and
+insert/update functions, without an ARWorldMap application lifecycle. The ML store
+on `origin/ml/object-rec` already supports multiple named items. Its Python store
+is unchanged. `origin/perception/main` advanced to `756bc26` with comments; no new
+model or perception behavior was imported for this change.
+
+- **Spatial:** retain the team’s projection, object schema and insert/update code.
+  Add latest-location retrieval to `companion_bridge`; use a disk database alongside
+  personal_items.db (`personal_items.db.spatial`). Store Unix time for durable age,
+  retaining monotonic ARFrame time only for frame ordering. Writes are limited to
+  once per second per target. A selected target needs trustworthy LiDAR depth to
+  create/update a location; missing depth does not overwrite a valid location.
+- **iOS:** archive ARWorldMap with secure coding, together with room name and UUID,
+  atomically in Application Support/rooms. Auto-save a named room every 20 seconds
+  while mapped; an explicit Save room map button is also provided. Restore the map
+  when starting a saved room. Limited/relocalizing tracking blocks processing and
+  remembered guidance. Starting a separate map uses a fresh UUID and retains old
+  records. A failed map load never silently reuses its coordinates with a fresh origin.
+- **Recall:** show latest sightings per room, newest first. Tap a row to select its
+  item and room, then Start finding. After relocalization, an unseen target receives
+  approximate bearing/range to its latest known position, explicitly marked as old
+  evidence. It does not trigger a live target-found cue. Current detections and hazards
+  take precedence. If the newest sighting is in another room, do not guide toward an
+  older record in the active room. This is a recency-based search suggestion, not a
+  learned movement predictor, route planner or obstacle-avoiding navigation system.
+- **Personal recognition:** add saved-item queries and selectable UI rows showing
+  category, positive-view count and lookalike count. Counts refer to the current
+  encoder; older enrollments remain visible but show that re-enrollment is needed.
+  Refresh at startup and after enrollment. Matching and enrollment algorithms are unchanged.
+
+### Try on iPad
+
+1. Select New room and enter a name before starting. Select an enrolled item (or
+   category), start, and slowly scan the surroundings. Keep the target visible with
+   depth available; wait for Room saved or tap Save room map once mapping is ready.
+2. Stop, close/reopen the app, select the saved room and item, then start near the
+   familiar surroundings. Wait for normal tracking. If relocalization stalls, stop
+   or start a separate map; old room data stays available.
+3. Turn away from the target. Recall should describe its last known location; turn
+   back to confirm with a fresh detection. Move the item and observe it again to
+   replace its previous position. Try another room to verify separate records.
+
+General categories retain one candidate per room, not separate identities for every
+chair. Personal memory updates when that named item is selected and recognized.
+Room maps can fail to relocalize after environmental/lighting changes. Rows without
+a saved/restorable map remain visible but cannot provide cross-session coordinates.
+No frequency model or full trajectory history is implemented. Data survives normal
+reinstalls of the same app but is removed if the app is deleted.
+
+Validation: seven native CTests passed, including disk reopen/clock reset,
+pose-relative bearing, room isolation/newest-room selection, and multiple personal
+item counts across reopen/model changes. Release iphoneos build passed with signing
+disabled. Physical ARWorldMap relocalization remains an iPad acceptance check.
+
+References: [team document](https://docs.google.com/document/d/1x9dq6CDGa8zLRoPmHi6Z-89IfrgJ4jjhBh1WBJR0trI/edit),
+[Apple session restoration](https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality).
+
+## Connected rooms, doorways and approach warnings
+
+The saved-map picker now represents a shared mapping area (for example, Home).
+Within it, `NavigationMemory.swift` stores named room positions and user-recorded
+connections in `<map UUID>.routes`. It never compares coordinates from independently
+created maps. Old separate room maps remain usable, but do not magically acquire
+relative transforms: map the connected rooms in one continuous session.
+
+To teach a route, start the Home map, enter Dining room and mark its position.
+Stand at that position and tap Record connection. Walk toward the kitchen, marking
+each doorway/opening while standing at its threshold. Enter Kitchen as the destination
+name and finish there. This adds its position and a bidirectional connection. Continue
+with other rooms without restarting tracking; save the expanded map. Tracking loss
+or a large position jump cancels an unfinished recording. The app shows measured
+horizontal distance along each recorded path, not straight-line wall-crossing distance.
+Routes are intended for rooms on the same floor; this is not staircase navigation.
+
+The native detector now exposes calibrated world positions for measured door candidates
+and the selected recognized target. A detected door is not classified as open/closed.
+User-confirmed doorways are retained in the path, and live door detections corroborate
+a nearby doorway waypoint during recall. The app does not assume an unrecognized or
+closed door is a traversable exit.
+
+Personal/category sightings are associated with the nearest named room position within
+4 m. Observation counts are capped at one per minute per item to avoid video-frame vote
+inflation. When the selected item is not visible, the most-observed room is suggested
+(ties use recency). Dijkstra selects recorded connections, including multi-hop paths;
+waypoints advance with proximity. Deviating more than 2 m from the next waypoint pauses
+route guidance. On arriving, native item-location recall resumes. These are approximate
+frequency-based suggestions, not probabilities or guarantees. Only selected, recognized
+items with trustworthy depth contribute observations; room assignment is approximate
+near boundaries. Room-map restoration on physical hardware still needs acceptance testing.
+
+Obstacle announcements now require positive camera translation toward a depth-measured,
+nearby, in-path hazard (closing speed >0.15 m/s). Stationary poses, pure rotations,
+retreating, stale pose baselines, tracking resets, and implausible pose jumps do not
+qualify. Without trustworthy depth, a movement-toward-object warning is not emitted.
+This measures device movement, so moving the iPad itself can qualify even without walking.
+The original hazard classes and priority over target/route guidance remain in place.
+
+### Missing household objects: verified artifact mismatch
+
+The bundled detector and installed source ONNX have identical SHA-256:
+`39c5a5daefd4a301193b7701f38f90c3f0b7f1ff3a07d36009b1af0ba58b051c`.
+Their manifest has 15 labels, including door but excluding water bottle. The perception
+branch's `model-prep/model_config.py` defines 23 labels: the original 15 plus water bottle,
+phone, keys, wallet, mug, eyeglasses, shoes and umbrella. The expanded configuration is
+present, but its exported/validated ONNX artifact is not installed. No labels were lost
+in merging the app. The picker displays the actual loaded model vocabulary; personal
+recognition cannot recover an object category the detector never proposes. Shipping
+those categories requires exporting/obtaining and validating the 23-label model and
+matching manifest, then staging them into the app. This update does not pretend that
+changing UI labels changes the neural model.
+
+Validation adds stationary/approach/retreat/rotation/stale-pose/recovery cases, measured
+door availability, and Swift tests for weighted multi-hop/reverse paths, doorway retention,
+frequency counting, persistence and disconnected maps. Native CTests, feedback policy,
+room-navigation checks and unsigned Release iphoneos compilation are the automated gate.

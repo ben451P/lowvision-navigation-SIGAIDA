@@ -37,3 +37,9 @@ sigaida.db
 sigaida.db-journal
 sigaida.db-wal
 sigaida.db-shm
+
+# Local iPad build dependencies and generated model bundle
+/LowVisionApplication/ios/Vendor/
+/LowVisionApplication/ios/BlindNavigator/Resources/
+/LowVisionApplication/ios/Pods/
+/LowVisionApplication/ios/build/

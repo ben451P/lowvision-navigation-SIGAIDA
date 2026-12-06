@@ -102,3 +102,20 @@ int spatial_remember(void *handle, const char *session, const char *identity,
     }
 }
 }
+
+#include "companion_bridge.hpp"
+std::vector<SpatialLocation> spatial_locations(void *handle) {
+    auto db = static_cast<sqlite3 *>(handle);
+    auto q = prepare(db, "SELECT s.session,s.identity,o.category,COALESCE(o.personalized_id,''),"
+                         "o.x,o.y,o.z,s.seen FROM companion_sightings s JOIN objects o "
+                         "ON o.id=s.object_id ORDER BY s.seen DESC,s.identity");
+    std::vector<SpatialLocation> out;
+    int rc;
+    while ((rc = sqlite3_step(q.get())) == SQLITE_ROW) {
+        auto str = [&](int i) { return std::string(reinterpret_cast<const char *>(sqlite3_column_text(q.get(), i))); };
+        out.push_back({str(0),str(1),str(2),str(3),sqlite3_column_double(q.get(),4),
+            sqlite3_column_double(q.get(),5),sqlite3_column_double(q.get(),6),sqlite3_column_double(q.get(),7)});
+    }
+    if (rc != SQLITE_DONE) throw std::runtime_error(sqlite3_errmsg(db));
+    return out;
+}
