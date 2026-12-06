@@ -40,7 +40,10 @@ def download(name, url, checksum):
 
 def main():
     RESOURCES.mkdir(parents=True, exist_ok=True)
-    detector = ROOT / 'perception/models/yoloe-26n-seg.onnx'
+    # Preserve a validated detector staged explicitly for this app.
+    detector = RESOURCES / 'yoloe-26n-seg.onnx'
+    if not detector.exists():
+        detector = ROOT / 'perception/models/yoloe-26n-seg.onnx'
     manifest = deployment_manifest(detector)
     encoder = RESOURCES / 'personal_encoder.onnx'
     metadata = json.loads((RESOURCES / 'personal_encoder.manifest.json').read_text())
@@ -68,7 +71,8 @@ def main():
         include.symlink_to('../opencv2.framework/Headers')
     for source in (detector, detector.with_suffix('.manifest.json'),
                    ROOT/'spatial/schema.sql', ROOT/'perception/assets/original.png'):
-        shutil.copy2(source, RESOURCES / source.name)
+        if source.resolve() != (RESOURCES / source.name).resolve():
+            shutil.copy2(source, RESOURCES / source.name)
     (RESOURCES/'ThirdPartyNotices.txt').write_text(
         'OpenCV 4.12.0: https://github.com/opencv/opencv/blob/4.12.0/LICENSE\n'
         'MobileCLIP2-S0/dfndr2b: https://huggingface.co/apple/MobileCLIP2-S0\n'

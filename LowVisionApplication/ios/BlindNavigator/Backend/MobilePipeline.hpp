@@ -16,6 +16,7 @@ class MobilePipeline {
     explicit MobilePipeline(const std::string &schema, const std::string &path = ":memory:");
     std::vector<SavedLocation> locations() const;
     ~MobilePipeline();
+    void clear(bool personalOnly);
     void resetMotion() { havePosition = false; }
     MobilePipeline(const MobilePipeline &) = delete;
     MobilePipeline &operator=(const MobilePipeline &) = delete;

@@ -31,6 +31,7 @@ struct Result {
     std::string message = "On-device models are not loaded.";
     double distanceMeters = -1; // Unknown; never substitute zero.
     std::vector<double> targetWorld;
+    double doorWidth = 0;
     std::vector<double> doorWorld; // Closest measured door candidate, not proof of an opening.
 };
 struct SavedItem { std::string name, category; int views, negatives; };
@@ -46,6 +47,7 @@ class Backend {
                    const std::string &spatialSchema);
     std::vector<std::string> classes() const;
     void resetMotion();
+    void clearMemory(bool personalOnly);
     std::vector<SavedItem> savedItems() const;
     std::vector<SavedLocation> savedLocations() const;
     Result sample(const std::string &imagePath);

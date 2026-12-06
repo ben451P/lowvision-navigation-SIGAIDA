@@ -2,6 +2,10 @@
 
 Branch: `codex/ipad-on-device`, based on `codex/demo-integration`.
 
+Current build: 23 detector categories; world-coordinate object recall with automatically
+learned wall/door waypoints; separate personal/spatial clear-memory controls. The final
+section documents current behavior and supersedes the earlier manual room-route workflow.
+
 The app now executes the full live runtime locally. It bundles the validated detector,
 MobileCLIP2 image encoder, ONNX Runtime, OpenCV, and spatial schema. Personal embeddings
 and spatial sightings are stored in Application Support on the device. Named room
@@ -281,3 +285,159 @@ Validation adds stationary/approach/retreat/rotation/stale-pose/recovery cases, 
 door availability, and Swift tests for weighted multi-hop/reverse paths, doorway retention,
 frequency counting, persistence and disconnected maps. Native CTests, feedback policy,
 room-navigation checks and unsigned Release iphoneos compilation are the automated gate.
+
+## World-coordinate guidance and expanded detector (current behavior)
+
+This section supersedes the manual room-connection workflow above. There are no room
+nodes or recorded walking routes in the current navigation UI. A named environment
+(e.g. Home) is still necessary to save/restore one common ARWorldMap coordinate origin.
+The old `.routes` records are no longer consumed. Existing map archives and native
+last-seen locations remain usable.
+
+The app enables vertical plane detection. Observed ARPlaneAnchor boundaries with at
+least 1.2 m height and 0.7 m horizontal span become bounded vertical obstacles in
+`<map UUID>.worldnav`; it does not invent an infinite wall from a detected door.
+Object observations are clustered within 0.75 m and ranked by observation count, with
+recency breaking ties and at most one count per minute per selected item. Coordinates
+from native last-seen records are the fallback for an item with no cluster history.
+No coordinate from a different environment map is used for directional guidance.
+
+Navigation starts with the line from the current pose to the predicted object position.
+If no mapped wall intersects that line, it gives direct bearing/range. If a wall blocks
+it, it chooses a stable door candidate on that wall whose approach is not blocked by
+another known wall. It guides to the near side, then the far side, and returns to direct
+object guidance when that line is no longer blocked. If another wall blocks the new line,
+the same logic runs again. If no usable door is known, it asks the user to pause and scan;
+it does not invent a path through a wall. This is a local detour planner, not a complete
+building-wide shortest-path solver or a traversability guarantee. Geometry covers
+observed surfaces only; unmapped walls can still exist. Horizontal navigation is intended
+for one floor, and plane estimates can include other large vertical surfaces.
+
+Door candidates are collected without a button or a recorded walk. The native detector
+samples high-confidence depth near both sides of a door box (center depth may see through
+an opening), checks their consistency, and estimates width. The app associates a candidate
+with a nearby observed wall and requires at least three observations over 0.6 seconds.
+Candidates without matching wall evidence remain unavailable for detours. Doors are not
+classified as open/closed; guidance explicitly requires checking the opening before
+passing. Door detection can miss an opening, and thin jambs or low depth confidence can
+prevent automatic storage. Stopping/saving persists learned door/wall coordinates with
+the environment; restoring waits for normal AR tracking.
+
+### Clear memory controls
+
+Stop capture first. Each destructive button has a confirmation dialog:
+
+- **Clear personal items** transactionally deletes all positive/negative enrollment
+  embeddings and item records, removes their native last-seen locations, and clears
+  personal observation clusters in all environment files. Maps, doors, walls and generic
+  category locations remain. Retired `.routes` files containing personal names are removed.
+- **Clear spatial memory** deletes all native object locations and environment map,
+  `.worldnav` and retired `.routes` files. Personal enrollment records remain usable.
+
+Operations run on the serial native worker, cannot overlap capture/map saving, and report
+I/O failures rather than claiming a successful wipe. No device data was cleared during
+implementation; the buttons operate only when chosen in the installed app.
+
+### Generated 23-category artifact
+
+The team scripts were run on this Mac using their pinned Ultralytics 8.4.189, Torch 2.14.1,
+ONNX 1.23.2 and CLIP commit. The official Ultralytics v8.4.0 detector checkpoint and
+`mobileclip2_b.ts` encoder were downloaded into the ignored export directory.
+
+- Export: `perception/build/model-23-ipad/yoloe-26n-seg.onnx` and matching manifest.
+- Staged app model: `LowVisionApplication/ios/BlindNavigator/Resources/yoloe-26n-seg.onnx`.
+- SHA-256: `3d8384d1fa6de0fc6673fa732a22ac8db7a0f456d3aa7f6b17225b7a87df96c8`.
+- Original 15-class `perception/models/` baseline retained; previous bundled files also
+  backed up under `perception/build/detector-backups/`.
+- Added categories: water bottle, phone, keys, wallet, mug, eyeglasses, shoes, umbrella.
+- `stage_detector.py` validates the model/manifest and preserves the previous bundle;
+  `prepare_ipad.py` now preserves a detector already staged for the app.
+
+Reproduce with a model-prep Python environment and those checkpoint/encoder inputs:
+
+```bash
+python perception/model-prep/prepare_yoloe.py --models-dir perception/build/model-23-ipad
+python perception/model-prep/export_yoloe.py --models-dir perception/build/model-23-ipad
+python perception/model-prep/inspect_onnx.py --models-dir perception/build/model-23-ipad
+python LowVisionApplication/scripts/stage_detector.py perception/build/model-23-ipad/yoloe-26n-seg.onnx
+```
+
+The model passed graph/metadata/hash inspection, PyTorch/ONNX sample detection parity,
+C++/Python parity on original/portrait/landscape images, seven model-prep tests, and
+native mobile detector/encoder tests. This validates export/integration, not household
+recognition accuracy. The team's `perception/docs/expanded-vocabulary.md` records weak
+water-bottle recall and confusion with other containers in their small evaluation; this
+export uses the same prompts and does not claim to have fixed those shortcomings.
+
+Current automated navigation checks cover direct travel, wall intersections, unstable
+versus stable doors, doorway crossing and return to direct guidance, blocked detours,
+persistent observation counts and clearing. Native tests verify spatial/personal clearing
+across reopen and unchanged enrollment after spatial-only clearing. Physical ARKit wall
+mapping, doorway localization and real-home guidance still require iPad acceptance tests.
+
+The packaged 23-class detector also passed the app's `--self-test` on the arm64 iPad
+simulator using the bundled iOS ONNX Runtime: “Sample photo: person detected; distance
+unavailable. Personal encoder verified.” The simulator's bundled model/manifest hashes
+matched and its vocabulary contained 23 classes. Release iphoneos compilation passed
+with signing disabled; no app installation or memory clearing was performed on the
+physical iPad.
+
+
+### Cross-room recall handoff correction
+
+The old “another room / Check Remembered locations” message actually meant another
+AR coordinate-map ID, not a detected room boundary. The app now restores its last saved
+environment by default (or its sole saved map), rather than opening a fresh coordinate
+space every launch. New maps receive a default name so automatic map saving can run even
+without entering a label. Explicitly starting a separate environment still creates a new
+origin. A target known only in another saved map gets a Restore target's map action;
+normal tracking/relocalization must succeed before directions from that map are valid.
+
+Native recall now returns aligned target coordinates directly to navigation, without
+waiting for the saved-items list refresh. A newer sighting in an unrelated map does not
+hide an older, usable sighting in the current map. There is no distance cutoff for recall.
+Guidance retains the target's straight-line horizontal bearing/distance while explaining
+wall blocking or the next doorway step. Doorway distance and target distance are distinct.
+Existing separately recorded maps are not automatically registered to each other; retain
+one environment map as you move through the connected rooms of the house.
+
+Regression cases cover a target 20 m away, a doorway detour from a distant camera position,
+newer unaligned sightings alongside usable aligned sightings, and withholding coordinates
+when only an unaligned map has an observation.
+
+
+### Nearby-first search and stalled restoration recovery (current)
+
+Nearby recall defaults to 5 m horizontal range, adjustable from 2–15 m in the app.
+Candidate coordinates are ranked by observation count then recency, but candidates
+outside that range or on a substantially different height level are skipped. The
+aligned native last-seen location is included as a fallback candidate. If an area has
+no known usable route, it is skipped rather than requiring a surroundings scan.
+Existing mapped obstacles and doorway detours remain respected when available.
+
+When the user reaches within 1 m of a candidate and the target is not detected for
+10 seconds, the search advances to another candidate. “Not here — try next area”
+advances immediately; “Retry nearby areas” resets exclusions. These exclusions last
+only for the current search, do not delete observations, and are reset on a live target
+recognition. Failure to detect an item is not proof of its absence. If no eligible area
+remains, the app says the object is probably not nearby and continues live detection.
+There is no dedicated surroundings-scanning phase or instruction to scan for a wall.
+
+Saved-map restoration now times out after 12 seconds without normal tracking. A timer
+on the main queue performs a single automatic fresh-world reset per search (never an
+endless reset loop). Users can also select Skip alignment — resume live finding, or
+Restart live tracking. Reset cancels old-frame delivery using the generation token,
+clears movement baselines, starts a new map ID with no initialWorldMap, and retains
+old maps/observations on disk. The reset session does not automatically overwrite the
+last good saved environment. Old coordinates are unavailable for directions until
+successfully aligned; fresh live detections and new-session memories become available
+once tracking initializes. Poor lighting or missing camera features can still prevent
+normal ARKit tracking; a reset cannot guarantee tracking quality.
+
+Implementation follows Apple's documented escape from indefinite relocalization:
+https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality
+
+Tests cover far-first ranking, next-area selection, arrival timeout, exhausted areas,
+retry/reset, aligned fallback, restoration deadlines, success cancellation and prevention
+of repeated automatic resets. Seven native CTests, Swift navigation/feedback tests and
+Release iphoneos compilation pass. Hardware relocalization remains an iPad check.

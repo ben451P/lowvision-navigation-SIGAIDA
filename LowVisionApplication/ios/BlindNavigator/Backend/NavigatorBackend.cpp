@@ -36,6 +36,11 @@ void Backend::configure(const std::string &detector, const std::string &encoder,
     auto ready = std::make_unique<Impl>(detector, encoder, identity, database, schema);
     impl = std::move(ready);
 }
+void Backend::clearMemory(bool personalOnly) {
+    if (!impl) throw std::runtime_error("Models are not ready.");
+    if (personalOnly) impl->personal->clear();
+    impl->pipeline.clear(personalOnly);
+}
 void Backend::resetMotion() { if (impl) impl->pipeline.resetMotion(); }
 std::vector<std::string> Backend::classes() const {
     return impl ? impl->labels : std::vector<std::string>{};

@@ -77,6 +77,10 @@ std::vector<SavedLocation> MobilePipeline::locations() const {
         out.push_back({p.room, p.identity, p.category, p.personal, p.x, p.y, p.z, p.seen});
     return out;
 }
+void MobilePipeline::clear(bool personalOnly) {
+    checked(spatial_clear(store, personalOnly));
+    resetMotion();
+}
 MobilePipeline::~MobilePipeline() { spatial_close(store); }
 Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation> &objects,
                                const std::vector<std::string> &classes, const std::string &query,
@@ -190,13 +194,13 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                 distance};
     if (persistent) {
         const auto saved = locations();
-        // Newest observation wins across rooms: do not guide to an older room record.
+        // Prefer a usable location in the aligned coordinate space. A newer unaligned
+        // map must not suppress recall in the active map.
         for (const auto &p : saved) {
             if (p.identity != key)
                 continue;
             if (p.room != session)
-                return {Status::searching, label + " was last seen in another room. "
-                                                   "Check Remembered locations."};
+                continue;
             const double age = f.wallTime - p.seen;
             if (age < 0)
                 break; // Clock moved backwards; do not claim freshness.
@@ -212,10 +216,16 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                 forward < 0 ? "behind you"
                 : std::abs(right) < .3 * std::max(forward, .1) ? "ahead"
                 : right < 0 ? "to your left" : "to your right";
-            return {Status::searching, "Last known location of " + label + " is " + bearing +
+            Result recall{Status::searching, "Last known location of " + label + " is " + bearing +
                 ", about " + decimal(meters, 1) + " meters away. Seen " + decimal(age / 60, 0) +
                 " minutes ago; it may have moved. Scan to confirm."};
+            // Supply aligned coordinates immediately; UI list refresh is not navigation state.
+            recall.targetWorld = {p.x, p.y, p.z};
+            return recall;
         }
+        if (std::any_of(saved.begin(), saved.end(), [&](const auto &p) { return p.identity == key; }))
+            return {Status::searching, "Restore the saved environment for " + label +
+                " to align its coordinates before navigating."};
         return {Status::searching, "Searching for " + label + "."};
     }
     double seen = 0;
@@ -257,14 +267,27 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
     double nearest = 10;
     for (const auto &d : objects) {
         if (canonical(d.category) != "door" || d.confidence < .5) continue;
-        const double z = depthAt(f, d);
-        if (z <= 0 || z >= nearest) continue;
-        double k[9], m[16], point[3];
+        // Sample near both jambs. Center depth can see the far room through an open door.
+        auto left = d, right = d;
+        const double inset = (d.x2 - d.x1) * .08;
+        left.x1 = left.x2 = d.x1 + inset;
+        right.x1 = right.x2 = d.x2 - inset;
+        const double lz = depthAt(f, left), rz = depthAt(f, right);
+        if (lz <= 0 || rz <= 0 || std::abs(lz - rz) > .5) continue;
+        const double z = (lz + rz) / 2;
+        if (z >= nearest) continue;
+        double k[9], m[16], point[3], edgeA[3], edgeB[3];
         std::copy(f.intrinsics.begin(), f.intrinsics.end(), k);
         std::copy(f.cameraToWorld.begin(), f.cameraToWorld.end(), m);
         checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - (d.x1 + d.x2) / 2,
                                 z, k, m, point));
+        checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - d.x1, z, k, m, edgeA));
+        checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - d.x2, z, k, m, edgeB));
+        const double width = std::hypot(std::hypot(edgeA[0] - edgeB[0], edgeA[1] - edgeB[1]),
+                                        edgeA[2] - edgeB[2]);
+        if (width < .5 || width > 2.5) continue;
         result.doorWorld.assign(point, point + 3);
+        result.doorWidth = width;
         nearest = z;
     }
     return result;

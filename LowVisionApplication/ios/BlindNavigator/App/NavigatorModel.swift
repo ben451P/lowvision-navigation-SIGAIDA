@@ -17,6 +17,7 @@ struct RememberedLocation: Identifiable {
     let category: String
     let personal: String
     let seen: Date
+    let point: MapPoint
     var label: String { personal.isEmpty ? category : personal }
 }
 struct SavedRoom: Codable, Identifiable {
@@ -28,26 +29,31 @@ struct SavedRoom: Codable, Identifiable {
 // ARSession callbacks and published state use the main queue. Only the synchronous
 // native pipeline runs on worker; at most one ARFrame is retained for processing.
 final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
-    @Published var house = HouseMemory()
-    @Published var placeName = ""
-    @Published var recordingConnection = false
-    @Published var routeStatus = "Mark rooms within one saved map, then record the paths between them."
+    @Published var world = WorldMemory()
+    @Published var routeStatus = "Nearby finding is ready. Geometry is learned in the background."
     @Published var doorStatus = "No measured door in view."
-    private var latestDoor: MapPoint?
+    @Published var clearingCache = false
+    private var worldNavigator = WorldNavigator()
+    private var nearbySearch = NearbySearch()
+    private var recovery = RelocalizationRecovery()
+    private var freshAfterRecovery = false
+    @Published var waitingForRelocalization = false
+    @Published var nearbyRange = 5.0 { didSet { nearbySearch.reset(); worldNavigator.reset() } }
     private var motionWasNormal = false
-    private var latestDoorAt = Date.distantPast
-    private var connectionStart: String?
-    private var recordedSteps: [RouteStep] = []
-    private var routeSteps: [RouteStep] = []
-    private var routeDestination: String?
-    private var routeIndex = 0
-    private var lastHouseWrite = Date.distantPast
+    private var lastWorldWrite = Date.distantPast
+    private var lastGeometryUpdate = Date.distantPast
     @Published var savedItems: [SavedPersonalItem] = []
     @Published var savedLocations: [RememberedLocation] = []
     @Published var rooms: [SavedRoom] = []
-    @Published var selectedRoomID = ""
+    private var creatingNewEnvironment = false
+    @Published var selectedRoomID = "" {
+        didSet {
+            if !selectedRoomID.isEmpty { creatingNewEnvironment = false }
+            else if !oldValue.isEmpty { creatingNewEnvironment = true }
+        }
+    }
     @Published var roomName = ""
-    @Published var memoryStatus = "Name this room and scan its surroundings to save locations."
+    @Published var memoryStatus = "Saved surroundings are restored automatically when possible."
     @Published var savingRoom = false
     private var lastMapSave = Date.distantPast
     private var lastListRefresh = Date.distantPast
@@ -98,6 +104,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 .map { try JSONDecoder().decode(SavedRoom.self, from: Data(contentsOf: $0)) }
                 .sorted { $0.name < $1.name }
         } catch { memoryStatus = "Could not load saved rooms: \(error.localizedDescription)" }
+        let lastMap = UserDefaults.standard.string(forKey: "lastEnvironmentMap")
+        if let lastMap, rooms.contains(where: { $0.id == lastMap }) { selectedRoomID = lastMap }
+        else if rooms.count == 1 { selectedRoomID = rooms[0].id }
         prepareBackend()
     }
 
@@ -152,133 +161,217 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         let p = frame.camera.transform.columns.3
         return MapPoint(x: Double(p.x), y: Double(p.y), z: Double(p.z))
     }
-    private var houseURL: URL {
-        roomDirectory.appendingPathComponent(sessionID + ".routes")
-    }
-    private func persistHouse() {
+    private var worldURL: URL { roomDirectory.appendingPathComponent(sessionID + ".worldnav") }
+    private func persistWorld() {
         do {
-            try JSONEncoder().encode(house).write(to: houseURL, options: .atomic)
-            lastHouseWrite = Date()
-        } catch { routeStatus = "Could not save room connections: \(error.localizedDescription)" }
+            try JSONEncoder().encode(world).write(to: worldURL, options: .atomic)
+            lastWorldWrite = Date()
+        } catch { routeStatus = "Could not save spatial memory: \(error.localizedDescription)" }
     }
-    func markRoom() {
-        guard running, !demoMode, let frame = session.currentFrame,
+    private func updateGeometry(_ frame: ARFrame) {
+        guard Date().timeIntervalSince(lastGeometryUpdate) > 1 else { return }
+        lastGeometryUpdate = Date()
+        for anchor in frame.anchors {
+            guard let plane = anchor as? ARPlaneAnchor, plane.alignment == .vertical else { continue }
+            let geometry = plane.geometry
+            guard geometry.boundaryVertices.count >= 3 else { continue }
+            var vertices: [MapPoint] = []
+            for i in 0..<geometry.boundaryVertices.count {
+                let v = geometry.boundaryVertices[i]
+                let p = plane.transform * SIMD4<Float>(v.x, v.y, v.z, 1)
+                vertices.append(MapPoint(x: Double(p.x), y: Double(p.y), z: Double(p.z)))
+            }
+            guard let low = vertices.map(\.y).min(), let high = vertices.map(\.y).max(), high - low > 1.2 else { continue }
+            // Extreme projections along the plane's horizontal tangent, in linear time.
+            let normal = plane.transform.columns.1
+            let tangentX = -Double(normal.z), tangentZ = Double(normal.x)
+            func projection(_ p: MapPoint) -> Double { p.x * tangentX + p.z * tangentZ }
+            guard let a = vertices.min(by: { projection($0) < projection($1) }),
+                  let b = vertices.max(by: { projection($0) < projection($1) }) else { continue }
+            world.updateWall(MappedWall(id: plane.identifier.uuidString, a: a,
+                b: b, seen: Date().timeIntervalSince1970))
+        }
+        routeStatus = "\(world.walls.count) mapped vertical surfaces · \(world.doors.filter { $0.stable }.count) stable door waypoints. Direct guidance unless a mapped surface blocks the target."
+        if Date().timeIntervalSince(lastWorldWrite) > 10 { persistWorld() }
+    }
+    func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
+        // Reset/removal callbacks during restoration must not erase the saved map's doors.
+        guard running, !demoMode, motionWasNormal, let frame = session.currentFrame,
               case .normal = frame.camera.trackingState else { return }
-        let name = placeName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { routeStatus = "Enter the name of the room you are standing in."; return }
+        let ids = Set(anchors.map { $0.identifier.uuidString })
+        world.walls.removeAll { ids.contains($0.id) }
+        world.doors.removeAll { ids.contains($0.wallID) }
+    }
+    private var targetIdentity: String {
+        let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return personal.isEmpty ? "category:" + canonicalCategory(target) : "personal:" + personal
+    }
+    var targetMapToRestore: SavedRoom? {
+        guard world.predicted(item: targetIdentity) == nil,
+              !savedLocations.contains(where: { $0.identity == targetIdentity && $0.room == sessionID }) else { return nil }
+        return savedLocations.filter { $0.identity == targetIdentity }.compactMap { location in
+            rooms.first { $0.id == location.room }
+        }.first
+    }
+    func restoreTargetMap() {
+        guard let map = targetMapToRestore, !savingRoom, !clearingCache else { return }
+        stop()
+        selectedRoomID = map.id
+        start()
+    }
+    private func routeGuidance(_ frame: ARFrame, nativeTarget: [NSNumber]) -> String? {
+        let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let identity = personal.isEmpty ? "category:" + canonicalCategory(target) : "personal:" + personal
+        let aligned = nativeTarget.count == 3 ? MapPoint(x: nativeTarget[0].doubleValue,
+            y: nativeTarget[1].doubleValue, z: nativeTarget[2].doubleValue) : nil
+        let fallback = aligned ?? savedLocations.first { $0.identity == identity && $0.room == sessionID }?.point
         let here = point(frame)
-        if house.places.contains(where: { $0.name.lowercased() == name.lowercased() }) {
-            routeStatus = "That room already has a recorded position. Use a new name for a different room."
-            return
-        }
-        house.places.append(RoomPlace(id: UUID().uuidString, name: name, point: here))
-        persistHouse()
-        routeStatus = "Marked \(name). Keep the same session running to connect other rooms."
-    }
-    func beginConnection() {
-        guard running, !demoMode, let frame = session.currentFrame,
-              case .normal = frame.camera.trackingState,
-              let origin = house.nearest(point(frame), within: 1) else {
-            routeStatus = "Stand within one meter of a marked room position to begin recording."
-            return
-        }
-        connectionStart = origin.id
-        recordedSteps = [RouteStep(point: origin.point), RouteStep(point: point(frame))]
-        recordingConnection = true
-        routeSteps = []
-        routeDestination = nil
-        routeStatus = "Recording from \(origin.name). Walk the route, mark doorways, then finish in the destination room."
-    }
-    func markDoorway() {
-        guard recordingConnection, let frame = session.currentFrame,
-              case .normal = frame.camera.trackingState else { return }
-        // The user confirms the walkable threshold; a detected door may be closed.
-        recordedSteps.append(RouteStep(point: point(frame), doorway: true))
-        routeStatus = "Doorway position marked. Continue to the next room."
-    }
-    func finishConnection() {
-        guard recordingConnection, let start = connectionStart,
-              let frame = session.currentFrame, case .normal = frame.camera.trackingState else { return }
-        let name = placeName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { routeStatus = "Enter the destination room name."; return }
-        let here = point(frame)
-        let destination: RoomPlace
-        if let existing = house.places.first(where: { $0.name.lowercased() == name.lowercased() }) {
-            guard existing.id != start, existing.point.distance(here) < 1 else {
-                routeStatus = "Finish at the destination room's marked position, not the starting room."
-                return
+        var destination: MapPoint?
+        var decision = WorldGuidance.blocked
+        var alternative = false
+        // A known blocked spot with no usable doorway is skipped, not a request to map walls.
+        for _ in 0..<(world.observations.count + 2) {
+            let choice = nearbySearch.next(item: identity, from: here, observations: world.observations,
+                fallback: fallback, range: nearbyRange, now: ProcessInfo.processInfo.systemUptime)
+            switch choice {
+            case .noMemory:
+                return freshAfterRecovery ? "Searching nearby with the camera. Saved locations are kept, but their coordinates are not aligned yet." : "Searching nearby with the camera. No remembered area is available here yet."
+            case .notNearby:
+                return "It is probably not nearby. None of its remembered areas are within \(Int(nearbyRange)) meters. Continuing live search."
+            case .exhausted:
+                return "It is probably not nearby. The remembered areas within \(Int(nearbyRange)) meters have been tried or are blocked. Continuing live search."
+            case .area(let target, let next):
+                destination = target
+                alternative = next
+                decision = worldNavigator.next(from: here, target: target, memory: world)
             }
-            destination = existing
-        } else {
-            destination = RoomPlace(id: UUID().uuidString, name: name, point: here)
+            if case .blocked = decision { nearbySearch.skipCurrent(); worldNavigator.reset(); continue }
+            break
         }
-        guard recordedSteps.contains(where: { $0.doorway }) else {
-            routeStatus = "Mark a doorway or connecting opening along this route before finishing."
-            return
+        guard let destination else { return "Continuing live search nearby." }
+        let introduction = alternative ? "Trying the next likely nearby area. " : ""
+        func bearing(to point: MapPoint) -> String {
+            let delta = SIMD3<Float>(Float(point.x - here.x), 0, Float(point.z - here.z))
+            let camera = frame.camera.transform
+            let right = simd_dot(delta, SIMD3(camera.columns.1.x, camera.columns.1.y, camera.columns.1.z))
+            let forward = -simd_dot(delta, SIMD3(camera.columns.2.x, camera.columns.2.y, camera.columns.2.z))
+            return forward < 0 ? "behind you" : abs(right) < 0.3 * max(forward, 0.1) ? "ahead" : right < 0 ? "to your left" : "to your right"
         }
-        if !house.places.contains(where: { $0.id == destination.id }) { house.places.append(destination) }
-        recordedSteps.append(RouteStep(point: destination.point))
-        house.connections.removeAll { ($0.from == start && $0.to == destination.id) || ($0.to == start && $0.from == destination.id) }
-        let edge = RoomConnection(from: start, to: destination.id, steps: recordedSteps)
-        house.connections.append(edge)
-        recordingConnection = false
-        persistHouse()
-        routeStatus = "Saved route to \(name): \(String(format: "%.1f", edge.length)) meters along the recorded path. Save the expanded map before stopping."
-        saveRoom()
+        let targetSummary = "Predicted object location \(bearing(to: destination)), \(String(format: "%.1f", here.distance(destination))) meters in a straight line. "
+        let waypoint: MapPoint
+        var prefix: String
+        var suffix = ""
+        switch decision {
+        case .blocked: return "No reachable remembered area is nearby. Continuing live search."
+        case .nearby: return introduction + "You are near a likely location. Checking for the object; trying another area if it is not found."
+        case .direct(let target):
+            waypoint = target
+            prefix = "Predicted object location"
+            suffix = " The object may have moved."
+        case .doorway(let door, let crossing):
+            waypoint = door
+            prefix = targetSummary + (crossing ? "Through the doorway, if the opening is clear" : "Wall in the target direction. Doorway")
+            suffix = crossing ? " Check the opening before passing." : " Check that the door is open when you reach it."
+        }
+        return introduction + "\(prefix) \(bearing(to: waypoint)), about \(String(format: "%.1f", here.distance(waypoint))) meters." + suffix
     }
-    private func updateConnection(_ frame: ARFrame) {
-        guard recordingConnection else { return }
-        let here = point(frame)
-        if let last = recordedSteps.last {
-            if last.point.distance(here) > 2 {
-                recordingConnection = false
-                routeStatus = "Recording canceled after a position jump. Start the connection again."
-                return
-            }
-            if last.point.distance(here) < 0.5 { return }
-        }
-        guard recordedSteps.count < 2000 else {
-            recordingConnection = false
-            routeStatus = "Route is too long. Record shorter room connections."
-            return
-        }
-        recordedSteps.append(RouteStep(point: here))
+    func tryNextArea() {
+        nearbySearch.skipCurrent()
+        worldNavigator.reset()
+        message = "Trying the next likely nearby area."
     }
-    private func routeGuidance(_ frame: ARFrame) -> String? {
-        guard !recordingConnection else { return nil }
-        let identity = personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "category:" + canonicalCategory(target) : "personal:" + personalName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let destination = house.suggestion(item: identity) else { return nil }
-        let here = point(frame)
-        if routeDestination != destination.id {
-            guard let origin = house.nearest(here), let steps = house.route(from: origin.id, to: destination.id) else {
-                return "Previously observed in \(destination.name), but no recorded route connects your current location."
+    func retryNearbyAreas() {
+        nearbySearch.reset()
+        worldNavigator.reset()
+        message = "Checking remembered nearby areas again."
+    }
+    func recoverLiveFinding() {
+        guard running, !demoMode else { return }
+        // Preserve the last aligned memory before giving the camera a fresh origin.
+        persistWorld()
+        // A fresh AR origin cannot reuse the saved world's positions or obstacle geometry.
+        generation = UUID()
+        recovery.didRecover()
+        waitingForRelocalization = false
+        freshAfterRecovery = true
+        session.pause()
+        sessionID = UUID().uuidString
+        selectedRoomID = ""
+        activeRoomName = "" // Do not automatically replace the last good saved environment.
+        roomName = "Current surroundings"
+        world = WorldMemory()
+        nearbySearch.reset()
+        worldNavigator.reset()
+        motionWasNormal = false
+        enrollNextFrame = 0
+        worker.async { self.backend.resetMotion() }
+        lastSubmitted = 0
+        frameID = 0
+        lastFrameAt = Date()
+        lastResultAt = Date()
+        lastGeometryUpdate = .distantPast
+        let config = ARWorldTrackingConfiguration()
+        config.worldAlignment = .gravity
+        config.planeDetection = [.vertical]
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { config.frameSemantics.insert(.sceneDepth) }
+        session.run(config, options: [.resetTracking, .removeExistingAnchors])
+        tracking = "Restarting live tracking"
+        memoryStatus = "Map alignment was skipped. Live finding is restarting; saved memories are preserved."
+        message = memoryStatus
+        feedback.pauseGuidance(message)
+    }
+
+    func clearMemory(personal: Bool) {
+        guard !running, !starting, !savingRoom, !clearingCache, backendReady else { return }
+        clearingCache = true
+        let directory = roomDirectory
+        worker.async {
+            do {
+                try self.backend.clearMemory(personal)
+                for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                    if personal && url.pathExtension == "worldnav" {
+                        var memory = try JSONDecoder().decode(WorldMemory.self, from: Data(contentsOf: url))
+                        memory.clearPersonal()
+                        try JSONEncoder().encode(memory).write(to: url, options: .atomic)
+                    } else if !personal && ["json", "worldnav", "routes"].contains(url.pathExtension) {
+                        try FileManager.default.removeItem(at: url)
+                    } else if personal && url.pathExtension == "routes" {
+                        // Retired room-route files can also contain personal observation names.
+                        try FileManager.default.removeItem(at: url)
+                    }
+                }
+                DispatchQueue.main.async {
+                    if personal {
+                        self.savedItems = []
+                        self.personalName = ""
+                        self.world.clearPersonal()
+                    } else {
+                        self.rooms = []
+                        self.selectedRoomID = ""
+                        self.roomName = ""
+                        self.creatingNewEnvironment = false
+                        UserDefaults.standard.removeObject(forKey: "lastEnvironmentMap")
+                        self.world = WorldMemory()
+                        self.routeStatus = "Spatial memory is empty. Scan to learn walls and doors."
+                        self.doorStatus = "No saved door waypoints."
+                    }
+                    self.worldNavigator.reset()
+                    self.clearingCache = false
+                    self.memoryStatus = personal ? "Personal items and their location history cleared." : "Spatial maps, doors, walls and location history cleared."
+                    self.refreshSavedState()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.clearingCache = false
+                    self.memoryStatus = "Clearing stopped with an error; some data may already be removed: \(error.localizedDescription)"
+                    self.refreshSavedState()
+                }
             }
-            routeSteps = steps
-            routeDestination = destination.id
-            routeIndex = 0
         }
-        while routeIndex < routeSteps.count && here.distance(routeSteps[routeIndex].point) < 0.7 { routeIndex += 1 }
-        guard routeIndex < routeSteps.count else {
-            if here.distance(destination.point) < 2 { return nil }
-            return "Return to the recorded route or stop and restart guidance from a marked room."
-        }
-        let step = routeSteps[routeIndex]
-        let distance = here.distance(step.point)
-        guard distance < 2 else { return "You are away from the recorded route. Pause and return to a known waypoint." }
-        let delta = SIMD3<Float>(Float(step.point.x - here.x), 0, Float(step.point.z - here.z))
-        let camera = frame.camera.transform
-        let right = simd_dot(delta, SIMD3(camera.columns.1.x, camera.columns.1.y, camera.columns.1.z))
-        let forward = -simd_dot(delta, SIMD3(camera.columns.2.x, camera.columns.2.y, camera.columns.2.z))
-        let direction = forward < 0 ? "behind you" : abs(right) < 0.3 * max(forward, 0.1) ? "ahead" : right < 0 ? "to your left" : "to your right"
-        let doorSeen = latestDoor.map { $0.distance(step.point) < 1.5 } == true && Date().timeIntervalSince(latestDoorAt) < 2
-        let kind = step.doorway ? "doorway waypoint" : "recorded path"
-        return "Toward \(destination.name): \(kind) \(direction), \(String(format: "%.1f", distance)) meters."
-            + (step.doorway ? (doorSeen ? " Door detected; check that the opening is clear." : " Scan for the doorway and check the opening.") : "")
     }
 
     func roomLabel(_ id: String) -> String {
-        rooms.first(where: { $0.id == id })?.name ?? (id == sessionID && running ? "Current unsaved room" : "Room map unavailable")
+        rooms.first(where: { $0.id == id })?.name ?? (id == sessionID && running ? "Current unsaved environment" : "Environment map unavailable")
     }
 
     func selectItem(_ item: SavedPersonalItem) {
@@ -300,8 +393,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     func newRoom() {
         stop()
         selectedRoomID = ""
+        creatingNewEnvironment = true
         roomName = ""
-        memoryStatus = "Enter a room name, then start. Existing room memories remain saved."
+        memoryStatus = "Enter an environment name, then start. Existing maps remain saved."
     }
     func refreshSavedState() {
         guard backendReady, !refreshingSavedState else { return }
@@ -318,8 +412,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 let locations = (state["locations"] as? [[String: Any]] ?? []).compactMap { row -> RememberedLocation? in
                     guard let room = row["room"] as? String, let identity = row["identity"] as? String,
                           let category = row["category"] as? String, let personal = row["personal"] as? String,
-                          let seen = row["seen"] as? Double else { return nil }
-                    return RememberedLocation(room: room, identity: identity, category: category, personal: personal, seen: Date(timeIntervalSince1970: seen))
+                          let seen = row["seen"] as? Double, let x = row["x"] as? Double,
+                          let y = row["y"] as? Double, let z = row["z"] as? Double else { return nil }
+                    return RememberedLocation(room: room, identity: identity, category: category, personal: personal, seen: Date(timeIntervalSince1970: seen), point: MapPoint(x: x, y: y, z: z))
                 }
                 DispatchQueue.main.async {
                     self.savedItems = items
@@ -342,7 +437,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             return
         }
         let name = activeRoomName.isEmpty ? roomName.trimmingCharacters(in: .whitespacesAndNewlines) : activeRoomName
-        guard !name.isEmpty else { memoryStatus = "Enter a room name before saving."; return }
+        guard !name.isEmpty else { memoryStatus = "Enter an environment name before saving."; return }
         let token = generation, id = sessionID
         savingRoom = true
         lastMapSave = Date()
@@ -363,12 +458,13 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                         DispatchQueue.main.async {
                             self.rooms.removeAll { $0.id == id }
                             self.rooms.append(room)
+                            UserDefaults.standard.set(id, forKey: "lastEnvironmentMap")
                             self.rooms.sort { $0.name < $1.name }
                             self.savingRoom = false
                             if self.generation == token {
                                 self.selectedRoomID = id
                                 self.activeRoomName = name
-                                self.memoryStatus = "Room saved: \(name). Locations can be restored on your next visit."
+                                self.memoryStatus = "Environment saved: \(name). Locations can be restored on your next visit."
                             }
                         }
                     } catch {
@@ -383,7 +479,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func start() {
-        guard !running, !starting else { return }
+        guard !running, !starting, !clearingCache else { return }
         let selected = target.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !selected.isEmpty else { message = "Enter the object you want to find."; repeatGuidance(); return }
         target = selected
@@ -402,6 +498,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             message = "ARKit is unavailable here. Use Demo mode or a supported iPad or iPhone."
             repeatGuidance()
             return
+        }
+        if selectedRoomID.isEmpty && !creatingNewEnvironment {
+            if let map = targetMapToRestore { selectedRoomID = map.id }
+            else if rooms.count == 1 { selectedRoomID = rooms[0].id }
         }
         starting = true
         let token = generation
@@ -429,6 +529,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         guard generation == token else { return }
         let config = ARWorldTrackingConfiguration()
         config.worldAlignment = .gravity
+        config.planeDetection = [.vertical]
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
             config.frameSemantics.insert(.sceneDepth)
         }
@@ -439,8 +540,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 }
                 config.initialWorldMap = map
                 sessionID = room.id
+                UserDefaults.standard.set(room.id, forKey: "lastEnvironmentMap")
                 activeRoomName = room.name
-                memoryStatus = "Restoring \(room.name). Scan the same surroundings until tracking is normal."
+                memoryStatus = "Restoring \(room.name) automatically. Live finding will resume if alignment times out."
             } catch {
                 starting = false
                 message = "Cannot restore room: \(error.localizedDescription). Choose New room to create a separate map."
@@ -449,21 +551,25 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         } else {
             sessionID = UUID().uuidString
             activeRoomName = roomName.trimmingCharacters(in: .whitespacesAndNewlines)
-            memoryStatus = activeRoomName.isEmpty ? "Locations are being recorded, but name and save a room to restore them later." : "Mapping \(activeRoomName). Scan textured surroundings slowly."
+            if activeRoomName.isEmpty { activeRoomName = "My environment"; roomName = activeRoomName }
+            memoryStatus = activeRoomName.isEmpty ? "Locations are being recorded, but name and save a room to restore them later." : "Learning \(activeRoomName) in the background while finding objects."
         }
         lastMapSave = Date.distantPast
         motionWasNormal = false
         worker.async { self.backend.resetMotion() }
         do {
-            house = FileManager.default.fileExists(atPath: houseURL.path)
-                ? try JSONDecoder().decode(HouseMemory.self, from: Data(contentsOf: houseURL)) : HouseMemory()
+            world = FileManager.default.fileExists(atPath: worldURL.path)
+                ? try JSONDecoder().decode(WorldMemory.self, from: Data(contentsOf: worldURL)) : WorldMemory()
         } catch {
-            house = HouseMemory()
-            routeStatus = "Saved routes could not be read: \(error.localizedDescription)"
+            world = WorldMemory()
+            routeStatus = "Spatial memory could not be read: \(error.localizedDescription)"
         }
-        routeSteps = []
-        routeDestination = nil
-        latestDoor = nil
+        worldNavigator.reset()
+        nearbySearch.reset()
+        freshAfterRecovery = false
+        waitingForRelocalization = config.initialWorldMap != nil
+        recovery.begin(restoring: waitingForRelocalization, now: ProcessInfo.processInfo.systemUptime)
+        lastGeometryUpdate = .distantPast
         frameID = 0
         lastSubmitted = 0
         lastFrameAt = Date()
@@ -476,6 +582,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         watchdog?.invalidate()
         watchdog = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self, self.running, !self.demoMode else { return }
+            if self.recovery.takeTimeout(now: ProcessInfo.processInfo.systemUptime) {
+                self.recoverLiveFinding()
+                return
+            }
             if Date().timeIntervalSince(self.lastFrameAt) > 2 {
                 self.stop(reason: "Camera frames stopped. Start a new session.")
             } else if Date().timeIntervalSince(self.lastResultAt) > 2,
@@ -488,9 +598,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func stop(reason: String = "Stopped. Start when you are ready.") {
-        if recordingConnection { routeStatus = "Unfinished connection canceled. Saved connections are unchanged." }
-        recordingConnection = false
-        if running && !demoMode { persistHouse() }
+        if running && !demoMode { persistWorld() }
         generation = UUID() // Invalidate permission callbacks and in-flight results.
         session.pause()
         watchdog?.invalidate()
@@ -498,6 +606,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         running = false
         starting = false
         tracking = "Stopped"
+        waitingForRelocalization = false
         diagnostics = "No active capture"
         message = reason
         enrollNextFrame = 0
@@ -559,31 +668,34 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         guard running, !demoMode else { return }
         lastFrameAt = Date()
         switch frame.camera.trackingState {
-        case .normal: tracking = "Tracking normal"
+        case .normal:
+            tracking = "Tracking normal"
+            waitingForRelocalization = false
+            recovery.update(normal: true, relocalizing: false, now: ProcessInfo.processInfo.systemUptime)
         case .notAvailable: tracking = "Tracking unavailable"
         case .limited(let reason):
             switch reason {
             case .excessiveMotion: tracking = "Move the device more slowly"
             case .insufficientFeatures: tracking = "Point toward a well-lit, textured area"
-            case .relocalizing: tracking = "Relocalizing"
+            case .relocalizing:
+                tracking = "Restoring saved coordinates"
+                waitingForRelocalization = true
+                recovery.update(normal: false, relocalizing: true, now: ProcessInfo.processInfo.systemUptime)
             default: tracking = "Initializing tracking"
             }
         }
         guard case .normal = frame.camera.trackingState else {
             if motionWasNormal { worker.async { self.backend.resetMotion() } }
             motionWasNormal = false
-            if recordingConnection {
-                recordingConnection = false
-                routeStatus = "Recording canceled because tracking was lost. Record the connection again."
-            }
-            routeSteps = []
-            routeDestination = nil
-            message = "\(tracking). Guidance paused."
+            worldNavigator.reset()
+            message = waitingForRelocalization
+                ? "Restoring saved coordinates. Live finding will restart automatically if alignment does not finish."
+                : "\(tracking). Waiting for reliable tracking."
             feedback.pauseGuidance(message)
             return
         }
         motionWasNormal = true
-        updateConnection(frame)
+        updateGeometry(frame)
         if frame.worldMappingStatus == .mapped && Date().timeIntervalSince(lastMapSave) >= 20 && !activeRoomName.isEmpty {
             saveRoom()
         }
@@ -618,19 +730,22 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                       case .normal = latest.camera.trackingState else { return }
                 self.diagnostics = details
                 self.lastResultAt = Date()
-                self.latestDoor = result.doorWorld.count == 3
-                    ? MapPoint(x: result.doorWorld[0].doubleValue, y: result.doorWorld[1].doubleValue, z: result.doorWorld[2].doubleValue) : nil
-                if self.latestDoor != nil { self.latestDoorAt = Date() }
-                self.doorStatus = self.latestDoor == nil ? "No measured door in view. Scan slowly for an exit." : "Door detected. Check whether it is an open passage."
+                if result.doorWorld.count == 3 {
+                    self.world.observeDoor(MapPoint(x: result.doorWorld[0].doubleValue,
+                        y: result.doorWorld[1].doubleValue, z: result.doorWorld[2].doubleValue),
+                        width: result.doorWidth, now: Date().timeIntervalSince1970)
+                    self.doorStatus = "Door candidate observed. Stable matches near mapped walls are saved automatically."
+                } else { self.doorStatus = "Learning available doors in the background." }
                 if result.status == "found", result.targetWorld.count == 3 {
                     let identity = personal.isEmpty ? "category:" + self.canonicalCategory(selectedTarget) : "personal:" + personal
-                    self.house.observe(item: identity, position: MapPoint(x: result.targetWorld[0].doubleValue,
+                    self.world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
                         y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
-                    if Date().timeIntervalSince(self.lastHouseWrite) > 10 { self.persistHouse() }
-                    self.routeDestination = nil
+                    if Date().timeIntervalSince(self.lastWorldWrite) > 10 { self.persistWorld() }
+                    self.worldNavigator.reset()
+                    self.nearbySearch.reset()
                 }
                 self.message = result.status == "searching" && enrollment == 0
-                    ? (self.routeGuidance(latest) ?? result.message) : result.message
+                    ? (self.routeGuidance(latest, nativeTarget: result.targetWorld) ?? result.message) : result.message
                 if enrollment != 0 || Date().timeIntervalSince(self.lastListRefresh) >= 3 { self.refreshSavedState() }
                 // An unavailable response must cancel prior target feedback.
                 if result.status == "unavailable" || result.status == "invalidFrame" { self.feedback.pauseGuidance(result.message) }

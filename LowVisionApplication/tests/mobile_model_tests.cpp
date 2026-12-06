@@ -55,6 +55,10 @@ int main(int argc, char **argv) {
     ++frame.timestamp;
     result = backend.process(frame, "person", "sample person");
     assert(result.status == Status::searching);
+    backend.clearMemory(false);
+    assert(backend.savedItems().size() == 1); // Spatial clear preserves enrollment.
+    backend.clearMemory(true);
+    assert(backend.savedItems().empty());
     auto malformed = frame;
     malformed.bgra.bytesPerRow = 1;
     assert(backend.process(malformed, "person").status == Status::invalidFrame);
@@ -112,6 +116,17 @@ int main(int argc, char **argv) {
             refused = true;
         }
         assert(refused);
+    }
+    {
+        PersonalRecognition personal(env, path("personal_encoder.onnx"), "test-encoder", db);
+        personal.clear();
+        assert(personal.items().empty());
+    }
+    {
+        PersonalRecognition personal(env, path("personal_encoder.onnx"), "test-encoder", db);
+        assert(personal.items().empty()); // Clearing persists across restart.
+        personal.enroll("new item", "person", vector);
+        assert(personal.items().size() == 1);
     }
     std::filesystem::remove(db);
     std::cout << "Real detector, real encoder, enrollment persistence, negative rejection and "

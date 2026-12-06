@@ -148,6 +148,15 @@ std::vector<float> PersonalRecognition::embed(const cv::Mat &bgr) {
         value /= std::sqrt(norm);
     return vector;
 }
+void PersonalRecognition::clear() {
+    exec(db, "BEGIN IMMEDIATE");
+    try {
+        exec(db, "DELETE FROM embeddings; DELETE FROM items; COMMIT;");
+    } catch (...) {
+        sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
+        throw;
+    }
+}
 std::vector<SavedItem> PersonalRecognition::items() {
     auto q = prepare(db, "SELECT i.name,i.category,COUNT(CASE WHEN e.source!='not_mine' THEN 1 END),"
                          "COUNT(CASE WHEN e.source='not_mine' THEN 1 END) FROM items i LEFT JOIN "

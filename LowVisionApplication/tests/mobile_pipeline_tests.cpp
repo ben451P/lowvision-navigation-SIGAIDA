@@ -129,10 +129,12 @@ int main(int argc, char **argv) {
     f.timestamp += 1;
     f.depth = {depth, 8, 6, sizeof(depth[0])};
     f.confidence = {confidence, 8, 6, sizeof(confidence[0])};
+    for (auto &row : depth) for (float &z : row) z = 3;
     auto doors = target;
     doors.push_back({"door", .8, 180, 200, 300, 440});
     result = pipeline.process(f, doors, classes, "person");
     assert(result.doorWorld.size() == 3 && result.targetWorld.size() == 3);
+    assert(result.doorWidth > .5 && result.doorWidth < 2.5);
     f.timestamp += 1;
     f.confidence = {};
     result = pipeline.process(f, doors, classes, "person");
@@ -178,19 +180,36 @@ int main(int argc, char **argv) {
         f.sessionID = "different-room";
         ++f.timestamp;
         result = reopened.process(f, {}, classes, "person", -1, "my item");
-        assert(result.message.find("another room") != std::string::npos);
+        assert(result.message.find("align its coordinates") != std::string::npos);
         assert(result.message.find("meters away") == std::string::npos);
+        assert(result.targetWorld.empty()); // Never subtract coordinates from different origins.
         ++f.timestamp;
         result = reopened.process(f, target, classes, "person", 0, "my item");
         assert(reopened.locations().size() == 2);
         f.sessionID = "saved-room";
         ++f.timestamp;
         result = reopened.process(f, {}, classes, "person", -1, "my item");
-        assert(result.message.find("another room") != std::string::npos);
+        assert(result.message.find("Last known location") != std::string::npos);
+        assert(result.targetWorld.size() == 3); // Newer unaligned record cannot mask this map.
+        // No distance cutoff: recall keeps coordinates when the camera is in a distant room.
+        f.cameraToWorld[12] += 20;
+        ++f.timestamp;
+        result = reopened.process(f, {}, classes, "person", -1, "my item");
+        assert(result.targetWorld.size() == 3 && result.message.find("meters away") != std::string::npos);
+        assert(result.distanceMeters < 0); // Still recalled, never a live found cue.
+        f.cameraToWorld[12] -= 20;
         f.trackingNormal = false;
         ++f.timestamp;
         assert(reopened.process(f, {}, classes, "person", -1, "my item").status == Status::unavailable);
         assert(reopened.locations().size() == 2);
+        f.trackingNormal = true;
+        ++f.timestamp;
+        reopened.process(f, target, classes, "person");
+        assert(reopened.locations().size() == 3);
+        reopened.clear(true);
+        assert(reopened.locations().size() == 1 && reopened.locations()[0].personal.empty());
+        reopened.clear(false);
+        assert(reopened.locations().empty());
     }
     std::filesystem::remove(db);
     std::cout << "Mobile pipeline: direction, padded depth, hazard priority, rejection, session "

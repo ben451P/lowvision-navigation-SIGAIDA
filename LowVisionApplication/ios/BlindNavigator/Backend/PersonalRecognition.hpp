@@ -19,6 +19,7 @@ class PersonalRecognition {
     void enroll(const std::string &name, const std::string &category,
                 const std::vector<float> &vector, bool negative = false);
     std::vector<SavedItem> items();
+    void clear();
     std::string category(const std::string &name);
     void requireEnrollment(const std::string &name);
     // Returns accepted cosine score, or -1. Never falls back to category matching.

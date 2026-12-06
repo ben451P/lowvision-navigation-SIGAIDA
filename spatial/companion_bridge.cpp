@@ -39,6 +39,25 @@ void *spatial_open(const char *path, const char *schema) {
     }
 }
 void spatial_close(void *handle) { if (handle) sqlite3_close(static_cast<sqlite3 *>(handle)); }
+int spatial_clear(void *handle, int personalOnly) {
+    auto db = static_cast<sqlite3 *>(handle);
+    try {
+        exec(db, "BEGIN IMMEDIATE");
+        if (personalOnly) {
+            exec(db, "DELETE FROM companion_sightings WHERE object_id IN "
+                     "(SELECT id FROM objects WHERE object_type='PERSONALIZED');"
+                     "DELETE FROM objects WHERE object_type='PERSONALIZED';");
+        } else {
+            exec(db, "DELETE FROM companion_sightings; DELETE FROM objects;");
+        }
+        exec(db, "COMMIT");
+        return 0;
+    } catch (const std::exception &e) {
+        error = e.what();
+        sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
+        return -1;
+    }
+}
 int spatial_project(double u, double v, double depth, const double *k,
                     const double *columnMajor, double *output) {
     try {

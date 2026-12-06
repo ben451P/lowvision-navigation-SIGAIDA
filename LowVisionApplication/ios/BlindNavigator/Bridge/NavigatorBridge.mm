@@ -69,6 +69,7 @@ NavigatorResult *convert(const navigator::Result &result) {
     NSMutableArray *door = [NSMutableArray new];
     for (double coordinate : result.doorWorld) [door addObject:@(coordinate)];
     output.doorWorld = door;
+    output.doorWidth = result.doorWidth;
     NSMutableArray *target = [NSMutableArray new];
     for (double coordinate : result.targetWorld) [target addObject:@(coordinate)];
     output.targetWorld = target;
@@ -107,6 +108,15 @@ NavigatorResult *failed(const char *error) {
         return failed(e.what());
     }
 }
+- (BOOL)clearMemory:(BOOL)personalOnly error:(NSError **)error {
+    try {
+        _backend.clearMemory(personalOnly);
+        return YES;
+    } catch (const std::exception &e) {
+        if (error) *error = [NSError errorWithDomain:@"Memory" code:1 userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithUTF8String:e.what()]}];
+        return NO;
+    }
+}
 - (void)resetMotion { _backend.resetMotion(); }
 - (NSArray<NSString *> *)supportedClasses {
     NSMutableArray *result = [NSMutableArray new];
@@ -121,7 +131,7 @@ NavigatorResult *failed(const char *error) {
         for (const auto &i : _backend.savedItems())
             [items addObject:@{@"name":str(i.name), @"category":str(i.category), @"views":@(i.views), @"negatives":@(i.negatives)}];
         for (const auto &p : _backend.savedLocations())
-            [locations addObject:@{@"room":str(p.room), @"identity":str(p.identity), @"category":str(p.category), @"personal":str(p.personal), @"seen":@(p.seen)}];
+            [locations addObject:@{@"room":str(p.room), @"identity":str(p.identity), @"category":str(p.category), @"personal":str(p.personal), @"seen":@(p.seen),@"x":@(p.x),@"y":@(p.y),@"z":@(p.z)}];
         return @{@"items":items,@"locations":locations};
     } catch (const std::exception &e) {
         if (error) *error = [NSError errorWithDomain:@"SavedItems" code:1 userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithUTF8String:e.what()]}];

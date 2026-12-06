@@ -6,6 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *status;
 @property(nonatomic, copy) NSString *message;
 @property(nonatomic) double distanceMeters;
+@property(nonatomic) double doorWidth;
 @property(nonatomic, copy) NSArray<NSNumber *> *doorWorld;
 @property(nonatomic, copy) NSArray<NSNumber *> *targetWorld;
 @end
@@ -14,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (NavigatorResult *)configureWithResources:(NSString *)resources database:(NSString *)database encoderIdentity:(NSString *)identity;
 - (NSArray<NSString *> *)supportedClasses;
 - (void)resetMotion;
+- (BOOL)clearMemory:(BOOL)personalOnly error:(NSError * _Nullable * _Nullable)error;
 - (nullable NSDictionary<NSString *, id> *)savedStateWithError:(NSError * _Nullable * _Nullable)error;
 - (NavigatorResult *)testSample:(NSString *)path;
 - (NavigatorResult *)processFrame:(ARFrame *)frame
