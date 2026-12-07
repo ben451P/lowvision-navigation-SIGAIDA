@@ -358,6 +358,15 @@ struct WallProximity {
                                                 z: (wall.b.z - wall.a.z) * along / wall.length))
         }
         for wall in memory.walls where wall.length > 0.7 {
+            // Exempt only the interior of a stable projected doorway on this wall.
+            // The margin keeps the jambs and adjacent walls protected. Object hazards
+            // are independent and are never disabled by this geometric exception.
+            let inDoorway = memory.doors.contains { door in
+                door.stable && door.wallID == wall.id && wall.contains(door.point) &&
+                abs(wall.side(here)) < 0.9 && abs(here.y - door.point.y) < 1.5 &&
+                abs(wall.along(here) - wall.along(door.point)) < max(0, door.width / 2 - 0.15)
+            }
+            if inDoorway { continue }
             let range = distance(here, wall)
             guard range < 0.9 else { continue }
             var closing = 0.0
@@ -373,5 +382,24 @@ struct WallProximity {
             }
         }
         return nil
+    }
+}
+
+
+// Ephemeral identity for this search: never persists a generic category to the database.
+// Later same-category detections cannot silently switch the selected object.
+struct SearchTargetLock {
+    private var key = ""
+    private var space = ""
+    private(set) var point: MapPoint?
+    mutating func reset() { self = SearchTargetLock() }
+    mutating func update(key: String, space: String, candidates: [MapPoint]) -> MapPoint? {
+        if self.key != key || self.space != space { reset(); self.key = key; self.space = space }
+        let valid = candidates.filter { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }
+        if let current = point {
+            if let match = valid.filter({ current.distance($0) <= 0.75 && abs(current.y - $0.y) <= 0.75 })
+                .min(by: { current.distance($0) < current.distance($1) }) { point = match }
+        } else { point = valid.first }
+        return point
     }
 }

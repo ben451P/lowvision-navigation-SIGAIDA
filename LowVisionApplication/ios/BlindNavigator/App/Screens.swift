@@ -253,7 +253,7 @@ struct FeedbackScreen: View {
 
             Section {
                 Toggle("Proximity cues", isOn: $model.proximityEnabled)
-                Text("While the object is in view, cues repeat and speed up as you get closer, like a parking sensor.")
+                Text("Find mode uses beeps, including when the selected object leaves view. Beeps speed up as you approach its measured position. Repeat guidance remains available on request.")
                     .font(.footnote)
                 if model.supportsHaptics {
                     Toggle("Vibration", isOn: $model.hapticsEnabled)
@@ -261,7 +261,7 @@ struct FeedbackScreen: View {
                     Text("This device cannot vibrate. Use sound cues or spoken guidance instead.")
                 }
                 Toggle("Sound cues", isOn: $model.soundCuesEnabled)
-                Text("Sound cues come from the left or right when the object is on that side, with a higher beep when it is straight ahead. Headphones make the direction clearest. Three quick cues mean a hazard.")
+                Text("Left: one low beep. Right: two mid-pitch beeps. Ahead: one high beep. Two falling tones: turn around. Three rising tones: target area reached. A slow low beep means search; two low beeps mean blocked. Three falling tones mean tracking lost. A rough triple buzz means wall or collision: stop.")
                     .font(.footnote)
                 Button("Test cues") { model.testFeedbackCue() }
                     .disabled(!model.soundCuesEnabled && (!model.supportsHaptics || !model.hapticsEnabled))

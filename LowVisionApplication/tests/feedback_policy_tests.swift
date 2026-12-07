@@ -120,8 +120,14 @@ import Foundation
         precondition(ProximityCue.parse("Caution: chair center, nearby.", distance: 1) == nil)
         precondition(ProximityCue(direction: .ahead, distance: 0.2).interval < ProximityCue(direction: .ahead, distance: 2).interval)
         precondition(ProximityCue(direction: .ahead, distance: 30).interval == 1.2)
-        precondition(ProximityCue(direction: .ahead, distance: 0).interval == 0.15)
+        precondition(ProximityCue(direction: .ahead, distance: 0).interval == 0.2)
         precondition(ProximityCue(direction: .ahead, distance: nil).interval == 0.8)
+        let directional = [CueDirection.left, .ahead, .right].map { ProximityCue(direction: $0, distance: 0) }
+        precondition(Set(directional.map { $0.tones }).count == 3)
+        for cue in directional { precondition(cue.interval > Double(cue.tones.count) * 0.12) }
+        let states: [BeaconPattern] = [.searching, .turnAround, .arrived, .blocked, .trackingLost]
+        let patterns = directional.map { $0.tones } + states.map { ProximityCue(direction: .ahead, distance: nil, pattern: $0).tones }
+        precondition(Set(patterns).count == patterns.count)
         precondition(ProximityCue(direction: .left, distance: 0.5).intensity > ProximityCue(direction: .left, distance: 3).intensity)
         precondition(CueDirection.left.pan < 0 && CueDirection.right.pan > 0 && CueDirection.ahead.pan == 0)
         precondition(CueDirection(word: "center") == .ahead && CueDirection(word: "up") == nil)

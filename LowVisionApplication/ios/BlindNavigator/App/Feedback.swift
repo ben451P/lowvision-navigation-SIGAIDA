@@ -60,10 +60,13 @@ enum CueDirection: Equatable {
     }
 }
 
-/// A repeating cue while the target is in view, faster as it gets closer.
+/// Repeating navigation cues for visible and remembered targets.
+enum BeaconPattern: Equatable { case target, searching, turnAround, arrived, blocked, trackingLost }
+
 struct ProximityCue: Equatable {
     let direction: CueDirection
     let distance: Double?
+    var pattern: BeaconPattern = .target
 
     /// Reads the native "found" wording: "<label> detected <left|ahead|right>, ...".
     static func parse(_ message: String, distance: Double?) -> ProximityCue? {
@@ -79,12 +82,26 @@ struct ProximityCue: Equatable {
 
     /// Seconds between pulses: about 0.2 s within half a meter, 1.2 s beyond 3.5 m.
     /// Without depth the rate stays constant rather than implying a distance.
-    var interval: Double {
-        guard let distance else { return 0.8 }
-        return min(1.2, max(0.15, 0.15 + 0.3 * distance))
+    var tones: [Int] {
+        switch pattern {
+        case .searching: return [330]
+        case .turnAround: return [440, 330]
+        case .arrived: return [660, 880, 1100]
+        case .blocked: return [220, 220]
+        case .trackingLost: return [1100, 660, 330]
+        case .target:
+            switch direction {
+            case .left: return [440]
+            case .ahead: return [1000]
+            case .right: return [660, 660]
+            }
+        }
     }
-
-    /// Vibration strength: stronger when closer.
+    var interval: Double {
+        guard pattern == .target else { return pattern == .trackingLost ? 3 : 2 }
+        let base = distance.map { min(1.2, max(0.2, $0 / 3)) } ?? 0.8
+        return max(base, Double(tones.count) * 0.12 + 0.08)
+    }
     var intensity: Float {
         guard let distance else { return 0.5 }
         return Float(max(0.3, min(1, 1 - distance / 4)))
@@ -109,7 +126,7 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     var soundCuesEnabled = !Feedback.supportsHaptics {
         didSet { if !soundCuesEnabled { tone?.stop() } }
     }
-    /// Repeating target cues while the object stays in view. Off restores one cue per announcement.
+    /// Repeating target and navigation-state cues.
     var proximityEnabled = true {
         didSet { if !proximityEnabled { stopProximity() } }
     }
@@ -129,7 +146,7 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     private let audioEngine = AVAudioEngine()
     private let beaconPlayer = AVAudioPlayerNode()
     private var beaconConnected = false
-    private var beaconBuffers: [Int: AVAudioPCMBuffer] = [:]
+    private var beaconBuffers: [String: AVAudioPCMBuffer] = [:]
     private var proximity: ProximityCue?
     private var proximityUpdated = -Double.infinity
     private var lastPulse = -Double.infinity
@@ -197,9 +214,13 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// A hazard warning: interrupts speech, pauses proximity beeps and plays three quick cues.
-    func hazard(_ phrase: String) {
-        proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
-        if say(phrase, priority: .hazard) {
+    func hazard(_ phrase: String, speak: Bool = true) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let accepted = speak ? say(phrase, priority: .hazard) : gate.allow(
+            key: phrase, priority: .hazard, speaking: speech.isSpeaking, silentFor: 0, now: now)
+        proximityHoldUntil = now + 2
+        if accepted {
+            if !speak { speech.stopSpeaking(at: .immediate) }
             // An active target beacon must not mask the collision warning.
             stopProximity()
             proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
@@ -220,7 +241,7 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// Feeds the latest live result to the proximity cue. A missing cue is not an
-    /// immediate stop: the beeps fade out if the object stays out of view for 1.5 s.
+    /// immediate stop: cues stop if navigation updates stall for 1.5 s.
     func updateProximity(_ cue: ProximityCue?) {
         guard proximityEnabled, let cue else { return }
         proximity = cue
@@ -283,27 +304,30 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
             // Stay audible under speech without masking it.
             beaconPlayer.volume = speech.isSpeaking ? 0.15 : 0.45
             // Higher pitch when the object is straight ahead.
-            beaconPlayer.scheduleBuffer(beaconBuffer(frequency: cue.direction == .ahead ? 880 : 620),
+            beaconPlayer.scheduleBuffer(beaconBuffer(tones: cue.tones),
                                         completionHandler: nil)
         } catch {
             // Audio unavailable (e.g. during a call): speech and vibration continue.
         }
     }
 
-    private func beaconBuffer(frequency: Int) -> AVAudioPCMBuffer {
-        if let buffer = beaconBuffers[frequency] { return buffer }
+    private func beaconBuffer(tones: [Int]) -> AVAudioPCMBuffer {
+        let key = tones.map(String.init).joined(separator: ",")
+        if let buffer = beaconBuffers[key] { return buffer }
         let format = Self.beaconFormat
-        let duration = 0.06
+        let duration = Double(tones.count) * 0.12
         let frames = AVAudioFrameCount(format.sampleRate * duration)
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
         buffer.frameLength = frames
         let samples = buffer.floatChannelData![0]
         for i in 0..<Int(frames) {
             let t = Double(i) / format.sampleRate
-            let envelope = min(1, t / 0.005) * min(1, (duration - t) / 0.02)
-            samples[i] = Float(sin(2 * Double.pi * Double(frequency) * t) * envelope * 0.6)
+            let slot = min(tones.count - 1, Int(t / 0.12))
+            let phase = t - Double(slot) * 0.12
+            let envelope = phase < 0.06 ? min(1, phase / 0.005) * max(0, (0.06 - phase) / 0.02) : 0
+            samples[i] = Float(sin(2 * .pi * Double(tones[slot]) * t) * envelope * 0.6)
         }
-        beaconBuffers[frequency] = buffer
+        beaconBuffers[key] = buffer
         return buffer
     }
 
@@ -409,7 +433,9 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
             let t = Double(i) / Double(rate)
             let phase = t.truncatingRemainder(dividingBy: 0.18)
             let envelope = phase < 0.1 ? min(1, phase / 0.008) * max(0, (0.1 - phase) / 0.025) : 0
-            let value = sin(2 * Double.pi * (hazard ? 880 : 550) * t) * min(1, envelope)
+            // A rough low triple buzz is distinct from the clean navigation tones.
+            let frequency = hazard ? (Int(phase / 0.015) % 2 == 0 ? 160.0 : 240.0) : 550.0
+            let value = sin(2 * Double.pi * frequency * t) * min(1, envelope)
             word(Int16(value * 12000))
         }
         return data

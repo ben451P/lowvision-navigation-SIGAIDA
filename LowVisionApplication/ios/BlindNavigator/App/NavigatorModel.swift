@@ -66,6 +66,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     @Published var clearingCache = false
     private var worldNavigator = WorldNavigator()
     private var nearbySearch = NearbySearch()
+    private var targetLock = SearchTargetLock()
+    private var lockedNavigator = WorldNavigator()
+    private var routeWaypoint: MapPoint?
+    private var routeArrived = false
     private var roomSearch = GenericRoomSearch()
     @Published var roomSearchStatus = "Room coverage has not started."
     var isPersonalSearch: Bool { !personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -357,6 +361,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         let spoken: String
     }
     private func routeGuidance(_ frame: ARFrame, nativeTarget: [NSNumber]) -> Guidance {
+        routeWaypoint = nil
+        routeArrived = false
         guard isPersonalSearch else {
             let text = genericRoomGuidance(frame)
             return Guidance(display: text, spoken: text)
@@ -409,13 +415,16 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             return Guidance(display: "No reachable remembered place nearby. Still searching with the camera.",
                             spoken: "No reachable place nearby. Still searching.")
         case .nearby:
+            routeArrived = true
             return Guidance(display: next + "You are near where it was last seen. Scan slowly; the next likely place is tried if it is not found.",
                             spoken: next + "Last location. Look around.")
         case .direct(let target):
+            routeWaypoint = target
             let distance = here.distance(target)
             return Guidance(display: next + "Last seen \(bearing(to: target)), about \(meters(distance)) meters. It may have moved.",
                             spoken: next + "Last seen \(bearing(to: target)), \(Phrase.distance(distance)).")
         case .doorway(let door, let crossing):
+            routeWaypoint = door
             let distance = here.distance(door)
             let straightLine = "Last seen \(bearing(to: destination)), \(meters(here.distance(destination))) meters in a straight line. "
             if crossing {
@@ -447,6 +456,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             roomSearchStatus = "Camera sweep completed. Looking for a usable exit."
             return "Not found. Look for a doorway."
         case .doorway(let goal, let crossing):
+            routeWaypoint = goal
             roomSearchStatus = "Camera sweep completed; trying an exit."
             return crossing ? "Doorway \(direction(goal)). Check it is clear." : "Doorway \(direction(goal)). Check it is open."
         case .enteredRoom:
@@ -455,11 +465,15 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
     func restartRoomSearch() {
+        targetLock.reset()
+        lockedNavigator.reset()
         roomSearch.reset()
         roomSearchStatus = "Restarting coverage of the current room."
     }
 
     func tryNextArea() {
+        targetLock.reset()
+        lockedNavigator.reset()
         nearbySearch.skipCurrent()
         worldNavigator.reset()
         message = "Trying the next likely place."
@@ -467,6 +481,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
     func retryNearbyAreas() {
         nearbySearch.reset()
+        targetLock.reset()
+        lockedNavigator.reset()
         roomSearch.reset()
         worldNavigator.reset()
         message = "Checking remembered nearby places again."
@@ -488,6 +504,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         roomName = "Current surroundings"
         world = WorldMemory()
         nearbySearch.reset()
+        targetLock.reset()
+        lockedNavigator.reset()
         roomSearch.reset()
         worldNavigator.reset()
         motionWasNormal = false
@@ -811,6 +829,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         needsSettings = false
         generation = UUID()
         narrator.reset()
+        targetLock.reset()
+        lockedNavigator.reset()
         statusAnnouncer.reset()
         trackingStatusActive = false
         scene = []
@@ -899,6 +919,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
         worldNavigator.reset()
         nearbySearch.reset()
+        targetLock.reset()
+        lockedNavigator.reset()
         roomSearch.reset()
         freshAfterRecovery = false
         waitingForRelocalization = config.initialWorldMap != nil
@@ -978,6 +1000,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         if enrollNextFrame != 0 { enrollmentMessage = "Capture stopped. Any save already in progress will finish and update this status." }
         enrollNextFrame = 0
         narrator.reset()
+        targetLock.reset()
+        lockedNavigator.reset()
         statusAnnouncer.reset()
         trackingStatusActive = false
         abnormalSince = nil
@@ -1110,7 +1134,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 feedback.stop()
             }
             motionWasNormal = false
-            feedback.stopCues()
+            if mode == .describe { feedback.stopCues() }
             scene = []
             spokenGuidance = ""
             worldNavigator.reset()
@@ -1119,7 +1143,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             wallWarning = nil
             message = waitingForRelocalization ? "Aligning map. Collision warnings paused." : "Tracking paused. Hold steady."
             statusAnnouncer.update(message, now: now)
-            speakDueStatus()
+            if mode == .find {
+                feedback.updateProximity(ProximityCue(direction: .ahead, distance: nil, pattern: .trackingLost))
+            } else { speakDueStatus() }
             return
         }
         motionWasNormal = true
@@ -1209,7 +1235,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 if let warning = self.wallWarning, latestSpatialReady, result.status != "hazard" {
                     self.message = warning
                     self.spokenGuidance = "Wall nearby. Stop."
-                    self.feedback.hazard(self.spokenGuidance)
+                    self.feedback.hazard(self.spokenGuidance, speak: self.mode == .describe)
                     return
                 }
                 if enrollment != 0 || Date().timeIntervalSince(self.lastListRefresh) >= 3 { self.refreshSavedState() }
@@ -1236,7 +1262,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                     self.statusAnnouncer.update(nil, now: now)
                     self.message = result.message
                     self.spokenGuidance = Phrase.hazard(native: result.message)
-                    self.feedback.hazard(self.spokenGuidance)
+                    self.feedback.hazard(self.spokenGuidance, speak: self.mode == .describe)
                 default:
                     if latestSpatialReady { self.statusAnnouncer.update(nil, now: now) }
                     if enrollment != 0 {
@@ -1259,48 +1285,77 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
+    private func beacon(toward goal: MapPoint, frame: ARFrame, allowArrival: Bool = true) -> ProximityCue {
+        let here = point(frame), pose = frame.camera.transform
+        let dx = goal.x - here.x, dz = goal.z - here.z
+        let right = dx * Double(pose.columns.1.x) + dz * Double(pose.columns.1.z)
+        let forward = -(dx * Double(pose.columns.2.x) + dz * Double(pose.columns.2.z))
+        let range = here.distance(goal)
+        let pattern: BeaconPattern = allowArrival && range < 0.65 ? .arrived : forward < -0.1 ? .turnAround : .target
+        let side: CueDirection = abs(right) < max(0.15, 0.3 * max(forward, 0)) ? .ahead : right < 0 ? .left : .right
+        return ProximityCue(direction: side, distance: range, pattern: pattern)
+    }
+
     private func handleFindResult(_ result: NavigatorResult, frame: ARFrame, distance: Double?,
                                   personal: String, target selectedTarget: String) {
-        guard result.status == "found" else {
+        guard result.status == "found" || result.status == "searching" else {
             feedback.stopCues()
-            guard result.status == "searching" else {
-                message = result.message
-                spokenGuidance = Phrase.spoken(native: result.message)
-                feedback.say(spokenGuidance, priority: .routine)
-                return
-            }
-            guard case .normal = frame.camera.trackingState else {
-                message = result.message
-                spokenGuidance = "Tracking paused. Hold steady."
-                feedback.say(spokenGuidance, priority: .routine)
-                return
-            }
-            let guidance = routeGuidance(frame, nativeTarget: result.targetWorld)
-            message = guidance.display
-            spokenGuidance = guidance.spoken
-            feedback.say(guidance.spoken, key: Phrase.key(guidance.spoken, distance: nil), priority: .routine)
+            message = result.message
+            spokenGuidance = Phrase.spoken(native: result.message)
+            feedback.say(spokenGuidance, priority: .routine) // Enrollment/errors, not navigation.
             return
         }
-        if !personal.isEmpty, result.targetWorld.count == 3 {
-            let identity = "personal:" + personal
-            world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
-                y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
-            if Date().timeIntervalSince(lastWorldWrite) > 10 { persistWorld() }
-            worldNavigator.reset()
-            nearbySearch.reset()
+        guard case .normal = frame.camera.trackingState else { feedback.stopCues(); return }
+        func mapPoint(_ coordinates: [NSNumber]) -> MapPoint? {
+            guard coordinates.count == 3 else { return nil }
+            return MapPoint(x: coordinates[0].doubleValue, y: coordinates[1].doubleValue, z: coordinates[2].doubleValue)
         }
-        message = result.message
-        // Repeating cues while the target stays in view; they fade out when it is lost.
-        let cue = ProximityCue.parse(result.message, distance: distance)
-        let aligned: Bool
-        if case .normal = frame.camera.trackingState { aligned = true } else { aligned = false }
-        if aligned { feedback.updateProximity(cue) } else { feedback.stopCues() }
-        spokenGuidance = Phrase.found(personal.isEmpty ? selectedTarget : personal,
-                                      direction: cue?.direction ?? .ahead, distance: distance)
-        if !aligned { spokenGuidance = Phrase.spoken(native: result.message) }
-        if feedback.say(spokenGuidance, key: Phrase.key(spokenGuidance, distance: distance), priority: .routine), aligned {
-            feedback.foundCue(distance: distance)
+        var candidates: [MapPoint] = []
+        if !personal.isEmpty {
+            if result.status == "found", let seen = mapPoint(result.targetWorld) {
+                candidates = [seen]
+                targetLock.reset() // A recognized personal identity may have moved.
+                world.observe(item: "personal:" + personal, point: seen, now: Date().timeIntervalSince1970)
+                if Date().timeIntervalSince(lastWorldWrite) > 10 { persistWorld() }
+                nearbySearch.reset()
+            }
+        } else if canonicalCategory(selectedTarget) == "door" {
+            // Center depth can see through an opening: retain the jamb-based projection.
+            candidates = mapPoint(result.doorWorld).map { [$0] } ?? []
+        } else {
+            candidates = result.scene.filter { canonicalCategory($0.category) == canonicalCategory(selectedTarget) }
+                .sorted { $0.confidence > $1.confidence }.compactMap { mapPoint($0.world) }
         }
+        let key = personal.isEmpty ? "category:" + canonicalCategory(selectedTarget) : "personal:" + personal
+        let locked = targetLock.update(key: key, space: sessionID, candidates: candidates)
+        var cue: ProximityCue
+        if let locked {
+            switch lockedNavigator.next(from: point(frame), target: locked, memory: world) {
+            case .direct(let goal): cue = beacon(toward: goal, frame: frame)
+            case .doorway(let goal, _): cue = beacon(toward: goal, frame: frame, allowArrival: false)
+            case .nearby: cue = ProximityCue(direction: .ahead, distance: 0, pattern: .arrived)
+            case .blocked: cue = ProximityCue(direction: .ahead, distance: nil, pattern: .blocked)
+            }
+            message = "Following the selected object's last measured position."
+        } else if result.status == "found" {
+            // Without measured depth, give camera-relative cues but invent no remembered point.
+            cue = ProximityCue.parse(result.message, distance: distance) ?? ProximityCue(direction: .ahead, distance: nil)
+            message = result.message
+        } else {
+            let guidance = routeGuidance(frame, nativeTarget: result.targetWorld)
+            message = guidance.display
+            if let goal = routeWaypoint { cue = beacon(toward: goal, frame: frame, allowArrival: false) }
+            else { cue = ProximityCue(direction: .ahead, distance: nil, pattern: routeArrived ? .arrived : .searching) }
+        }
+        switch cue.pattern {
+        case .target: spokenGuidance = cue.direction == .left ? "Turn left." : cue.direction == .right ? "Turn right." : "Ahead."
+        case .turnAround: spokenGuidance = "Target behind you. Turn around."
+        case .arrived: spokenGuidance = "At the target area."
+        case .blocked: spokenGuidance = "Path blocked."
+        case .searching: spokenGuidance = "Searching. Look around."
+        case .trackingLost: spokenGuidance = "Tracking paused."
+        }
+        feedback.updateProximity(cue)
     }
 
     func sessionWasInterrupted(_ session: ARSession) {

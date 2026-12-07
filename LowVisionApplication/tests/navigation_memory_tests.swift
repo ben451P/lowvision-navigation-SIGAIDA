@@ -132,6 +132,24 @@ import Foundation
         proximity.reset()
         assert(proximity.warning(from: p(1.7, 5), memory: barrier, now: 4) == nil) // Beyond wall segment.
         print("Room sweep and wall proximity: stationary coverage, dwell, crossing resets, approach, retreat and close-range warnings passed.")
+        proximity.reset()
+        assert(proximity.warning(from: p(1.7, 0), memory: room, now: 5) == nil) // Stable opening.
+        proximity.reset()
+        assert(proximity.warning(from: p(1.7, 0.45), memory: room, now: 5) != nil) // Jamb margin.
+        var unconfirmed = WorldMemory(walls: roomWalls)
+        unconfirmed.observeDoor(p(2, 0), width: 1, now: 1)
+        proximity.reset()
+        assert(proximity.warning(from: p(1.7, 0), memory: unconfirmed, now: 5) != nil)
+        var lock = SearchTargetLock()
+        assert(lock.update(key: "door", space: "a", candidates: [p(2, 0)]) == p(2, 0))
+        assert(lock.update(key: "door", space: "a", candidates: []) == p(2, 0))
+        assert(lock.update(key: "door", space: "a", candidates: [p(5, 0)]) == p(2, 0))
+        assert(lock.update(key: "door", space: "a", candidates: [p(2.1, 0)]) == p(2.1, 0))
+        assert(lock.update(key: "chair", space: "a", candidates: []) == nil)
+        _ = lock.update(key: "chair", space: "a", candidates: [p(3, 0)])
+        assert(lock.update(key: "chair", space: "b", candidates: []) == nil)
+        assert(lock.update(key: "chair", space: "b", candidates: [p(.nan, 0)]) == nil)
+        print("Target locks and doorway warning exemptions passed.")
         // Restored policy: alignment cannot indefinitely disable collision detection.
         var recovery = RelocalizationRecovery()
         recovery.begin(restoring: true, now: 0)

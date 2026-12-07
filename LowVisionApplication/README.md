@@ -20,3 +20,28 @@ be installed directly on an iPad. No signing/account settings are committed.
 `CompanionClient.swift` is retained for comparison but excluded from this branch's
 Xcode target. The older integration documents describe the pre-port scaffold; the
 current architecture, limitations, and changes by team are in `docs/ON_DEVICE.md`.
+
+## Find-mode audio navigation
+
+Find uses repeating beeps instead of automatic spoken directions. Enable Sound cues
+and Proximity cues in Settings. Left is one low tone, right two mid-pitch tones,
+and ahead one high tone; repeats speed up with measured proximity. Two falling
+tones mean turn around, three rising tones mean near the target area, one low tone
+means searching, two low tones mean blocked, and three falling tones mean tracking
+is paused. The cue guide is also available in the app. Repeat still speaks the
+current instruction; Describe retains spoken scene feedback.
+
+Once measured, the selected object's position stays locked for that search even
+when it leaves view. Generic objects use temporary spatial association, not unique
+visual identity or persistent category memory. Personal objects retain their existing
+persistent location memory. New searches and coordinate resets clear temporary locks.
+Door targets use the measured doorway projection rather than depth through the opening.
+
+Wall and object collision warnings interrupt navigation with a rough triple buzz.
+Only a stable projected doorway's interior suppresses its associated wall warning;
+a 15 cm jamb margin, adjacent walls, and detected object hazards remain active. A
+projected doorway does not confirm that a door is open. Arrival means near the
+measured target area (within about a meter), not confirmed physical contact.
+
+Automated checks cover cue patterns, target-lock retention/reset, and doorway
+warning exemptions. Audio usability and real doorway behavior require an iPad test.
