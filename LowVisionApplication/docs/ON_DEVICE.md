@@ -553,3 +553,119 @@ encoder match) without spatial reads/writes, and restoration to aligned recall. 
 tests exercise stationary camera-sweep coverage, insufficient scans, tracking pauses,
 door transitions, wall approach/retreat and extreme proximity. Device-specific ARKit
 relocalization, geometry quality and actual user movement still need iPad testing.
+
+## Imported UI branch notes (historical, before integration)
+
+### Accessibility, Siri and speech (branch `accessibility/blind-friendly`, December 7)
+
+Swift UI layer only. The detector, personal recognition, hazard rules, spatial memory and
+navigation logic are unchanged, and no native (C++/Objective-C++) file was edited.
+
+- **Main screen:** guidance, the object to find and one large Start/Stop button come first,
+  so VoiceOver reaches them in three swipes. Contextual actions (repeat, try next area,
+  save a view, skip alignment) appear below only when they apply. Personal items, places
+  and memory, speech settings, Siri help and testing/diagnostics moved one level down.
+  Text uses Dynamic Type styles; the Start/Stop fills keep white text above 7:1 contrast.
+- **VoiceOver:** Magic Tap (two-finger double-tap) starts or stops finding; rows read as
+  one element with a selected state; headings, labels and hints were added. Choosing an
+  object is a searchable list (personal items first) instead of a picker.
+- **Siri and Shortcuts (App Intents, `SiriIntents.swift`):** "Find \<object\> with Blind
+  Navigator", "Start", "Stop", "What does Blind Navigator see?". Objects are the bundled
+  manifest's categories plus enrolled personal names, cached in UserDefaults so Siri never
+  loads the models. Requests wait until the models are ready and the app is active. No Siri
+  entitlement is used, so free provisioning works; the actions are also available to the
+  Action button and Shortcuts.
+- **Speech:** speaking speed (five steps), meters or feet (locale default; whole feet,
+  wording only), Test voice, and a voice-prompt audio session that lowers other audio while
+  guidance plays and restores it afterwards. Enrollment results are always spoken.
+- **Proximity cues:** while the target is in view, a short tone and/or vibration repeats
+  faster as distance shrinks (0.15–1.2 s; constant 0.8 s without depth). The tone is panned
+  using the same left/ahead/right thirds as the spoken guidance and is higher when ahead.
+  A hazard silences it for 2 s. Off restores one cue per announcement.
+- **Session behavior:** the screen no longer auto-locks while finding. Only moving to the
+  background stops the camera; Siri, Control Center and notifications (inactive) no longer
+  end a search. Settings and the last chosen object persist across launches.
+
+Validation: Debug iphoneos build with the App Intents metadata (4 intents, 4 App Shortcuts,
+1 entity) and zero warnings; Swift feedback/units/proximity, navigation-memory and new
+object-name tests pass. The app launched on an iPhone 15 Pro Max and the main screen was
+inspected by screenshot. Not yet tested on hardware: Siri phrase recognition, VoiceOver
+reading order, proximity tone panning and timing, audio ducking, and Action button setup.
+
+### Describe mode, shorter speech and automatic memory (December 7, later)
+
+This change edits native code, unlike the accessibility pass above.
+
+- **Why a target was needed:** it never was for detection. The detector already scores
+  all loaded categories in every frame; `MobilePipeline` returned only the selected target
+  (plus hazards) and stored only that target's location. Personal items still need a
+  selection, because recognition compares crops against one item's saved views.
+- **Native:** `Result.scene` lists every detection at the existing 0.25 threshold with the
+  same left/ahead/right thirds and depth sampling as target guidance, nearest measured
+  first. An empty target with no personal item is now a valid "describe" request: hazards
+  keep priority, no target guidance is produced. Each object type with trustworthy depth
+  and confidence of at least 0.4 is stored automatically as `category:<name>` (latest
+  position per map, at most one write per type every 2 s). People and cars are never stored.
+  The frame-contract test's empty-target expectation changed from invalid to valid.
+- **Describe mode (default):** the app says what is in view without choosing anything.
+  An object type is spoken once it appears in two results, then again only if it changes
+  side or distance band (under 1.5 m, 1.5–3 m, farther) and 8 s have passed; up to two
+  types per phrase, straight ahead first. "Describe now" reads everything in view.
+  "Announce new objects" can be turned off to hear only hazards and on-request summaries.
+  Find mode keeps the existing target, route and proximity behavior.
+- **Speech:** one gate for all speech (`Narration.swift`). Routine phrases never interrupt
+  and need 1.2 s of silence after the previous one, or they are dropped rather than queued.
+  Only hazards and things the user asked for interrupt. Tracking problems and pauses are
+  spoken only if they last 2 s, and not again for 15 s; they no longer cut speech off
+  mid-sentence. Phrases are short ("Chair ahead, 2 meters.", "Caution, chair ahead.");
+  the screen keeps the detailed text.
+- **Siri:** "Describe my surroundings / What's in front of me with Blind Navigator".
+  Pending Siri requests also retry when UIKit reports the app active.
+
+Validation: native pipeline tests (new: scene order, directions, distances, automatic
+memory rules and throttling, no-depth behavior, hazard priority while describing, clearing)
+pass, also under AddressSanitizer/UBSan, compiled on the Mac with SQLite only. The
+backend/model CTests need host OpenCV and ONNX Runtime and were not run here. Swift
+speech/narration, navigation and name tests pass; the Debug iPhone build has no warnings
+in changed files. On the iPhone 15 Pro Max, Describe mode started from the
+`--start-describing` launch argument; live detections and speech were not yet observed.
+
+
+## Accessible UI integration on `codex/ipad-on-device` (current)
+
+Merged `origin/new-UI` (ee5a4cd) into the on-device branch. The accessible main screen,
+Describe/Find modes, searchable personal-first object picker, Magic Tap, settings,
+short speech, directional proximity cues, and Siri/App Shortcuts are retained. The
+current recognition model artifacts and matching rules are unchanged.
+
+Integration corrections preserve the newer functionality:
+
+- Describe returns live scene detections but does not save category locations. Only
+  recognized personal items write object history; generic search still uses camera-sweep
+  coverage and measured doorways. The old search-radius control was removed from Places.
+- Find and Describe both continue image-only recognition during persistent ARWorldMap
+  relocalization. They expose no unaligned distances/world coordinates, and do not restore
+  the old 12-second timeout. Known personal locations guide only after normal tracking.
+- Enrollment requests remain pending until saved, failed or timed out; the screen shows
+  saved-view counts and persistent capture status. Capture buttons disable while pending,
+  and lookalike capture requires a positive view. A new-item selection explicitly switches
+  to Find mode before the user returns to the main screen.
+- The expanded camera preview keeps its image aspect ratio. New generic-room controls
+  replace personal-location controls for generic targets. Camera sweeps require no approach
+  to walls. Wall warnings retain priority in both modes, including Repeat and Siri status.
+- The existing signing team and bundle identifier remain set in the Xcode project.
+
+Evaluation: the design provides larger targets and clearer task grouping than the former
+long Form. Dynamic Type, selected traits, combined row labels and VoiceOver Magic Tap
+are present in code. Read-only map restoration and native model behavior were reviewed
+alongside the UI; the imported category-memory and timeout descriptions above are history,
+not the merged behavior. Screenshot review covers the iPad main screen at standard and
+maximum accessibility text sizes; menu icon widths now scale with the text to avoid
+overlapping their labels. This does not establish actual VoiceOver usability;
+physical iPad testing of reading order, Siri phrases, audio, and camera/depth remains needed.
+
+Validation: all seven CTests (including real models), Swift speech/narration, object-name
+and navigation-memory suites pass. Release iphoneos and arm64 Debug simulator builds
+succeed. The simulator launches with 23 object types and its bundled real detector/encoder
+self-test reports a person detected and the personal encoder verified. No physical iPad
+installation or remote push is part of this merge.

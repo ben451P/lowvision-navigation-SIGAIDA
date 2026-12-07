@@ -27,6 +27,14 @@ struct Frame {
     bool allowImageOnly = false; // Live recognition during relocalization; no spatial outputs.
 };
 enum class Status { unavailable, searching, found, hazard, invalidFrame, readyToEnroll, enrollmentPending, enrolled };
+// One recognized object in the current frame, whatever the selected target.
+struct SceneObject {
+    std::string category; // Detector label.
+    double confidence = 0;
+    std::string direction;      // "left", "ahead" or "right": thirds of the upright image.
+    double distanceMeters = -1; // Trustworthy depth only; unknown is -1, never zero.
+    std::vector<double> world;  // Aligned world position when depth is trustworthy.
+};
 struct Result {
     Status status = Status::unavailable;
     std::string message = "On-device models are not loaded.";
@@ -34,6 +42,8 @@ struct Result {
     std::vector<double> targetWorld;
     double doorWidth = 0;
     std::vector<double> doorWorld; // Closest measured door candidate, not proof of an opening.
+    // Everything at or above the guidance confidence threshold, nearest measured first.
+    std::vector<SceneObject> scene;
 };
 struct SavedItem { std::string name, category; int views, negatives; };
 struct SavedLocation { std::string room, identity, category, personal; double x, y, z, seen; };
@@ -52,6 +62,8 @@ class Backend {
     std::vector<SavedItem> savedItems() const;
     std::vector<SavedLocation> savedLocations() const;
     Result sample(const std::string &imagePath);
+    // An empty target with no personal item describes the scene: hazards, every recognized
+    // object without saving category locations, with no target-specific guidance.
     Result process(const Frame &frame, const std::string &target, const std::string &personal = "",
                    int enrollment = 0);
 

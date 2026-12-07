@@ -204,6 +204,9 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                     (hazardDepth < 0 ? "estimated nearby" : "nearby") +
                                     ". Pause and check your surroundings."};
     }
+    // No target: describe the scene. process() attaches every recognized object.
+    if (target.empty() && personal.empty())
+        return {Status::searching, "Describing what is in view."};
     if (std::none_of(classes.begin(), classes.end(),
                      [&](const auto &c) { return canonical(c) == target; }))
         return {Status::unavailable,
@@ -269,8 +272,19 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
                                const std::vector<std::string> &classes, const std::string &query,
                                int selected, const std::string &personal) {
     auto result = processImpl(f, objects, classes, query, selected, personal);
-    if (!f.trackingNormal || result.status == Status::unavailable || result.status == Status::invalidFrame)
+    if (result.status == Status::unavailable || result.status == Status::invalidFrame)
         return result;
+    if (!f.trackingNormal) {
+        // Describe and Find remain live during map alignment, without any world-space output.
+        if (query.empty() && personal.empty()) result.message = "Describing what is in view.";
+        for (const auto &d : objects)
+            if (d.confidence >= .25)
+                result.scene.push_back({d.category, d.confidence, direction(d, f.y.height)});
+        std::stable_sort(result.scene.begin(), result.scene.end(), [](const auto &a, const auto &b) {
+            return a.confidence > b.confidence;
+        });
+        return result;
+    }
     if (result.status == Status::found && !personal.empty()) {
         int best = -1;
         for (size_t i = 0; i < objects.size(); ++i)
@@ -316,6 +330,36 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
         result.doorWidth = width;
         nearest = z;
     }
+    // Every recognized object, independent of the target, with the same confidence
+    // threshold, direction thirds and depth sampling as target guidance.
+    const double imageWidth = f.y.height;
+    for (const auto &d : objects) {
+        if (d.confidence < .25)
+            continue;
+        SceneObject seen{d.category, d.confidence, direction(d, imageWidth)};
+        const double z = depthAt(f, d);
+        if (z > 0) {
+            double k[9], m[16], point[3];
+            std::copy(f.intrinsics.begin(), f.intrinsics.end(), k);
+            std::copy(f.cameraToWorld.begin(), f.cameraToWorld.end(), m);
+            checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - (d.x1 + d.x2) / 2,
+                                    z, k, m, point));
+            seen.distanceMeters =
+                std::hypot(std::hypot(point[0] - m[12], point[1] - m[13]), point[2] - m[14]);
+            seen.world.assign(point, point + 3);
+        }
+        result.scene.push_back(std::move(seen));
+    }
+    // Nearest measured objects first, then unmeasured ones, most confident first.
+    std::stable_sort(result.scene.begin(), result.scene.end(), [](const auto &a, const auto &b) {
+        const bool aMeasured = a.distanceMeters >= 0, bMeasured = b.distanceMeters >= 0;
+        if (aMeasured != bMeasured)
+            return aMeasured;
+        if (aMeasured && a.distanceMeters != b.distanceMeters)
+            return a.distanceMeters < b.distanceMeters;
+        return a.confidence > b.confidence;
+    });
     return result;
 }
+
 } // namespace navigator

@@ -5,9 +5,16 @@
 #include <iterator>
 #include <vector>
 
+@implementation NavigatorSceneObject
+- (instancetype)init {
+    if ((self = [super init])) { _category = @""; _direction = @""; _distanceMeters = -1; _world = @[]; }
+    return self;
+}
+@end
+
 @implementation NavigatorResult
 - (instancetype)init {
-    if ((self = [super init])) { _doorWorld = @[]; _targetWorld = @[]; }
+    if ((self = [super init])) { _doorWorld = @[]; _targetWorld = @[]; _scene = @[]; }
     return self;
 }
 @end
@@ -82,6 +89,19 @@ NavigatorResult *convert(const navigator::Result &result) {
     NSMutableArray *target = [NSMutableArray new];
     for (double coordinate : result.targetWorld) [target addObject:@(coordinate)];
     output.targetWorld = target;
+    NSMutableArray *scene = [NSMutableArray new];
+    for (const auto &object : result.scene) {
+        NavigatorSceneObject *item = [NavigatorSceneObject new];
+        item.category = [NSString stringWithUTF8String:object.category.c_str()] ?: @"object";
+        item.confidence = object.confidence;
+        item.direction = [NSString stringWithUTF8String:object.direction.c_str()] ?: @"";
+        item.distanceMeters = object.distanceMeters;
+        NSMutableArray *world = [NSMutableArray new];
+        for (double coordinate : object.world) [world addObject:@(coordinate)];
+        item.world = world;
+        [scene addObject:item];
+    }
+    output.scene = scene;
     return output;
 }
 NavigatorResult *failed(const char *error) {

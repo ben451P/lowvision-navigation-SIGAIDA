@@ -235,6 +235,82 @@ int main(int argc, char **argv) {
         assert(reopened.locations().empty());
     }
     std::filesystem::remove(db);
+    // Scene description: no target, every object nearest first, personal-only memory, hazards first.
+    {
+        const auto sceneDb = (std::filesystem::temp_directory_path() / "sigaida-scene-test.db").string();
+        std::filesystem::remove(sceneDb);
+        MobilePipeline scene(schema, sceneDb);
+        Frame s;
+        s.sessionID = "scene-room";
+        s.timestamp = 10;
+        s.wallTime = 1700100000;
+        s.trackingNormal = true;
+        s.y.width = 640;
+        s.y.height = 480;
+        s.intrinsics = {500, 0, 0, 0, 500, 0, 320, 240, 1};
+        s.cameraToWorld = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1};
+        for (auto &row : depth) for (float &z : row) z = 3;
+        for (auto &row : confidence) for (auto &c : row) c = 2;
+        s.depth = {depth, 8, 6, sizeof(depth[0])};
+        s.confidence = {confidence, 8, 6, sizeof(confidence[0])};
+        std::vector<Observation> room{{"mug", .3, 380, 100, 470, 200},
+                                      {"chair", .8, 10, 300, 120, 500},
+                                      {"person", .9, 180, 200, 300, 440}};
+        auto described = scene.process(s, room, classes, "");
+        assert(described.status == Status::searching && described.targetWorld.empty());
+        assert(described.scene.size() == 3);
+        assert(described.scene[0].category == "person" && described.scene[0].direction == "ahead");
+        assert(std::abs(described.scene[0].distanceMeters - 3) < 1e-6);
+        assert(described.scene[1].category == "chair" && described.scene[1].direction == "left");
+        assert(described.scene[1].distanceMeters > 3 && described.scene[1].world.size() == 3);
+        assert(described.scene[2].category == "mug" && described.scene[2].direction == "right");
+        assert(scene.locations().empty()); // Describe must not create category memory.
+        // Without depth: still described, nothing measured or stored, most confident first.
+        s.depth = {};
+        s.confidence = {};
+        s.timestamp += 3;
+        s.wallTime += 3;
+        described = scene.process(s, room, classes, "");
+        assert(described.scene.size() == 3 && described.scene[0].category == "person");
+        assert(described.scene[0].distanceMeters == -1 && described.scene[0].world.empty());
+        assert(scene.locations().empty());
+        // A target search still reports the whole scene and does not store generic targets.
+        s.depth = {depth, 8, 6, sizeof(depth[0])};
+        s.confidence = {confidence, 8, 6, sizeof(confidence[0])};
+        s.timestamp += 1;
+        s.wallTime += 1;
+        described = scene.process(s, room, classes, "person");
+        assert(described.status == Status::found && described.scene.size() == 3);
+        assert(scene.locations().empty());
+        // Hazards keep priority while describing.
+        for (auto &row : depth) for (float &z : row) z = .8f;
+        std::vector<Observation> obstacle{{"chair", .9, 160, 200, 340, 600}};
+        s.timestamp += 1;
+        s.wallTime += 1;
+        scene.process(s, obstacle, classes, "");
+        s.timestamp += 1;
+        s.wallTime += 1;
+        s.cameraToWorld[14] -= .3f;
+        described = scene.process(s, obstacle, classes, "");
+        assert(described.status == Status::hazard && described.scene.size() == 1);
+        // Tracking loss reports nothing rather than a stale scene.
+        s.trackingNormal = false;
+        s.timestamp += 1;
+        assert(scene.process(s, room, classes, "").scene.empty());
+        s.allowImageOnly = true;
+        ++s.timestamp;
+        described = scene.process(s, room, classes, "");
+        assert(described.scene.size() == 3 && described.status == Status::searching);
+        for (const auto &object : described.scene)
+            assert(object.distanceMeters == -1 && object.world.empty());
+        assert(described.targetWorld.empty() && described.doorWorld.empty());
+        assert(scene.locations().empty());
+        scene.clear(true);
+        assert(scene.locations().empty()); // No category locations were created.
+        scene.clear(false);
+        assert(scene.locations().empty());
+        std::filesystem::remove(sceneDb);
+    }
     std::cout << "Mobile pipeline: direction, padded depth, hazard priority, rejection, session "
-                 "memory and invalid frames passed.\n";
+                 "memory, invalid frames, scene description and personal-only memory passed.\n";
 }
