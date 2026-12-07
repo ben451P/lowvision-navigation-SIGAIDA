@@ -441,3 +441,35 @@ Tests cover far-first ranking, next-area selection, arrival timeout, exhausted a
 retry/reset, aligned fallback, restoration deadlines, success cancellation and prevention
 of repeated automatic resets. Seven native CTests, Swift navigation/feedback tests and
 Release iphoneos compilation pass. Hardware relocalization remains an iPad check.
+
+
+### Camera preview and personal enrollment repair (December 7)
+
+The live preview is now near the top of the form, full row width, with height derived
+from the native camera image aspect ratio after portrait rotation. This replaces the
+200-point-high strip, which cropped much of the portrait image. Enrollment controls,
+positive-view count and a persistent capture-status message appear beside the preview.
+
+The former Save action was a one-frame flag consumed before processing. If that frame
+contained no detector candidate or multiple candidates, no embedding was saved; the next
+normal frame looked up the nonexistent item and could immediately overwrite feedback.
+A pre-tap normal frame could likewise overwrite the capture prompt. A completed save's
+message could also be dropped if tracking changed before the result reached the UI.
+
+Enrollment now has explicit native `readyToEnroll`, `enrollmentPending`, and `enrolled`
+results. Unknown items in recognition mode produce enrollment instructions. A positive
+save request retries subsequent frames until exactly one candidate is available, an
+explicit failure occurs, or 20 seconds expires. A request token prevents old normal
+frames or a previous capture from overwriting the current capture status. Each successful
+request appends one embedding, refreshes saved counts and stops retrying. Durable success
+is processed before checking the latest tracking/generation state, so a completed save
+is reflected in the list even if capture stopped meanwhile. Errors and timeouts stay
+visible in the enrollment section. Lookalike enrollment requires a positive saved view.
+The app still needs the detector to recognize the selected category; it does not silently
+save the whole scene when the requested object is missed.
+
+Validation: seven existing CTests and Swift checks passed; an added real-model regression
+checks new-item readiness, blank-frame enrollment remaining pending with no created row,
+subsequent successful enrollment, a second saved view, and personalized recognition.
+The unsigned Release iphoneos build passed. Live image capture/framing still requires an
+iPad test; no installation or changes to existing iPad enrollments were performed here.

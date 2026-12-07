@@ -109,6 +109,9 @@ Result Backend::process(const Frame &f, const std::string &target, const std::st
     int selected = -2;
     if (!personal.empty()) {
         if (!enrollment) {
+            if (!impl->personal->hasEnrollment(personal))
+                return {Status::readyToEnroll, "Ready to enroll " + personal +
+                    ". Show one " + category + " and tap Save enrollment view."};
             category = impl->personal->category(personal);
             impl->personal->requireEnrollment(personal);
         }
@@ -124,11 +127,12 @@ Result Backend::process(const Frame &f, const std::string &target, const std::st
             }
         if (enrollment) {
             if (crops.size() != 1)
-                return {Status::unavailable,
-                        "Show exactly one object of the chosen category to enroll."};
+                return {Status::enrollmentPending, crops.empty()
+                    ? "Waiting to detect one " + category + ". Hold the object clearly in view."
+                    : "More than one " + category + " is visible. Keep only your item in view."};
             impl->personal->enroll(personal, category, impl->personal->embed(crops[0]),
                                    enrollment == 2);
-            return {Status::searching, enrollment == 2 ? "Saved a lookalike for " + personal + "."
+            return {Status::enrolled, enrollment == 2 ? "Saved a lookalike for " + personal + "."
                                                        : "Saved a view of " + personal +
                                                              ". Capture 3–5 different views."};
         }

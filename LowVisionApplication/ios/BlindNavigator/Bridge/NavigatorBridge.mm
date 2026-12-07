@@ -47,6 +47,15 @@ namespace {
 NavigatorResult *convert(const navigator::Result &result) {
     NavigatorResult *output = [NavigatorResult new];
     switch (result.status) {
+    case navigator::Status::readyToEnroll:
+        output.status = @"readyToEnroll";
+        break;
+    case navigator::Status::enrollmentPending:
+        output.status = @"enrollmentPending";
+        break;
+    case navigator::Status::enrolled:
+        output.status = @"enrolled";
+        break;
     case navigator::Status::unavailable:
         output.status = @"unavailable";
         break;

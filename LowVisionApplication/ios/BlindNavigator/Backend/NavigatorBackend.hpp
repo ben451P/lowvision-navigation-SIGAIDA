@@ -25,7 +25,7 @@ struct Frame {
     std::array<float, 9> intrinsics{};     // Column-major, native image pixels.
     bool trackingNormal = false;
 };
-enum class Status { unavailable, searching, found, hazard, invalidFrame };
+enum class Status { unavailable, searching, found, hazard, invalidFrame, readyToEnroll, enrollmentPending, enrolled };
 struct Result {
     Status status = Status::unavailable;
     std::string message = "On-device models are not loaded.";

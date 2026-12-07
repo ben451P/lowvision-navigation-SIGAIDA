@@ -180,12 +180,18 @@ std::string PersonalRecognition::category(const std::string &name) {
         throw std::runtime_error("No saved item called " + name + ". Save enrollment views first.");
     return reinterpret_cast<const char *>(sqlite3_column_text(q.get(), 0));
 }
-void PersonalRecognition::requireEnrollment(const std::string &name) {
+bool PersonalRecognition::hasEnrollment(const std::string &name) {
     auto q = prepare(db, "SELECT 1 FROM embeddings JOIN items USING(item_id) WHERE name=? AND "
                          "model=? AND source!='not_mine' LIMIT 1");
     text(q.get(), 1, name);
     text(q.get(), 2, identity);
-    if (sqlite3_step(q.get()) != SQLITE_ROW)
+    const int result = sqlite3_step(q.get());
+    if (result != SQLITE_ROW && result != SQLITE_DONE)
+        throw std::runtime_error(sqlite3_errmsg(db));
+    return result == SQLITE_ROW;
+}
+void PersonalRecognition::requireEnrollment(const std::string &name) {
+    if (!hasEnrollment(name))
         throw std::runtime_error("No views saved with this encoder. Re-enroll " + name + ".");
 }
 void PersonalRecognition::enroll(const std::string &name, const std::string &category,

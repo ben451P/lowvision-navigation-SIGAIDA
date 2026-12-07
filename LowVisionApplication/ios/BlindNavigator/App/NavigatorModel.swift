@@ -64,7 +64,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
     @Published var backendReady = false
     @Published var supportedClasses: [String] = []
-    @Published var personalName = ""
+    @Published var personalName = "" {
+        didSet { if personalName != oldValue { enrollmentMessage = "" } }
+    }
     @Published var demoMode = false
     @Published var target = "person"
     @Published var running = false
@@ -80,7 +82,14 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     func testFeedbackCue() { feedback.testCue() }
     let session = ARSession()
     private let backend = NavigatorBridge()
-    private var enrollNextFrame = 0
+    @Published private(set) var enrollNextFrame = 0
+    @Published var enrollmentMessage = ""
+    @Published var cameraAspectRatio: CGFloat = 3.0 / 4.0
+    private var enrollmentRequest = UUID()
+    private var enrollmentDeadline = 0.0
+    var personalViewCount: Int {
+        savedItems.first { $0.name == personalName.trimmingCharacters(in: .whitespacesAndNewlines) }?.views ?? 0
+    }
     private let worker = DispatchQueue(label: "org.sigaida.ios.backend", qos: .userInitiated)
     private let feedback = Feedback()
     private var generation = UUID()
@@ -303,6 +312,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         nearbySearch.reset()
         worldNavigator.reset()
         motionWasNormal = false
+        if enrollNextFrame != 0 { enrollmentMessage = "Capture interrupted by tracking restart. Tap Save enrollment view again." }
         enrollNextFrame = 0
         worker.async { self.backend.resetMotion() }
         lastSubmitted = 0
@@ -582,6 +592,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         watchdog?.invalidate()
         watchdog = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self, self.running, !self.demoMode else { return }
+            if self.enrollNextFrame != 0 && !self.busy && ProcessInfo.processInfo.systemUptime >= self.enrollmentDeadline {
+                self.enrollNextFrame = 0
+                self.enrollmentMessage = "No view was saved within 20 seconds. Check the category and lighting, then tap Save enrollment view again."
+            }
             if self.recovery.takeTimeout(now: ProcessInfo.processInfo.systemUptime) {
                 self.recoverLiveFinding()
                 return
@@ -609,6 +623,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         waitingForRelocalization = false
         diagnostics = "No active capture"
         message = reason
+        if enrollNextFrame != 0 { enrollmentMessage = "Capture stopped. Any save already in progress will finish and update this status." }
         enrollNextFrame = 0
         feedback.stop()
     }
@@ -641,9 +656,18 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func enrollView(negative: Bool = false) {
-        guard running, !demoMode, !personalName.isEmpty else { return }
+        guard running, !demoMode, enrollNextFrame == 0 else { return }
+        guard !personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            enrollmentMessage = "Enter a personal item name before saving."; return
+        }
+        guard !negative || personalViewCount > 0 else {
+            enrollmentMessage = "Save a view of your item before saving lookalikes."; return
+        }
+        enrollmentRequest = UUID()
+        enrollmentDeadline = ProcessInfo.processInfo.systemUptime + 20
         enrollNextFrame = negative ? 2 : 1
-        message = "Hold one target object in view. Capturing enrollment view."
+        enrollmentMessage = "Waiting for one \(target). Keep your item clearly in view."
+        message = enrollmentMessage
     }
 
     func nextDemoStep() {
@@ -710,8 +734,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         let submittedAt = Date()
         let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
         let enrollment = enrollNextFrame
-        enrollNextFrame = 0
+        let captureRequest = enrollmentRequest
         let resolution = frame.camera.imageResolution
+        let aspect = resolution.height / resolution.width
+        if abs(cameraAspectRatio - aspect) > 0.001 { cameraAspectRatio = aspect }
         let position = frame.camera.transform.columns.3
         let details = "Frame \(currentFrame) · \(Int(resolution.width))×\(Int(resolution.height))\nDepth: \(frame.sceneDepth == nil ? "unavailable" : "available")\nPosition (m): \(String(format: "%.2f, %.2f, %.2f", position.x, position.y, position.z))"
         worker.async { [weak self] in
@@ -720,7 +746,33 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 frameID: currentFrame, target: selectedTarget, personalName: personal, enrollment: enrollment)
             DispatchQueue.main.async {
                 self.busy = false
+                // A completed SQLite save remains real even if capture/tracking stopped meanwhile.
+                if enrollment != 0 && result.status == "enrolled" {
+                    self.refreshSavedState()
+                    if self.enrollmentRequest == captureRequest && self.personalName.trimmingCharacters(in: .whitespacesAndNewlines) == personal {
+                        self.enrollNextFrame = 0
+                        self.enrollmentMessage = result.message
+                    }
+                }
                 guard self.generation == token, self.running else { return }
+                // A normal frame submitted before the tap must not overwrite capture feedback.
+                if enrollment == 0 && self.enrollNextFrame != 0 { return }
+                if enrollment != 0 {
+                    guard self.enrollmentRequest == captureRequest else { return }
+                    self.lastResultAt = Date()
+                    self.enrollmentMessage = result.message
+                    self.message = result.message
+                    if result.status == "enrollmentPending" && ProcessInfo.processInfo.systemUptime < self.enrollmentDeadline {
+                        self.feedback.announce(result.message)
+                        return // Keep the same request pending for another frame.
+                    }
+                    self.enrollNextFrame = 0
+                    if result.status == "enrollmentPending" {
+                        self.enrollmentMessage = "No view saved: " + result.message + " Tap Save enrollment view to retry."
+                    }
+                    self.feedback.announce(self.enrollmentMessage, force: true)
+                    return
+                }
                 guard enrollment != 0 || Date().timeIntervalSince(submittedAt) <= 2 else {
                     self.message = "Guidance paused. Waiting for a fresh result."
                     self.feedback.pauseGuidance(self.message)

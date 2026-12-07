@@ -44,8 +44,25 @@ int main(int argc, char **argv) {
     result = backend.process(frame, "person");
     assert(result.status == Status::found && result.distanceMeters == -1);
     ++frame.timestamp;
+    result = backend.process(frame, "person", "sample person");
+    assert(result.status == Status::readyToEnroll);
+    assert(backend.savedItems().empty());
+    // A detector miss must leave enrollment pending, not create a broken item or consume it.
+    cv::Mat blank = cv::Mat::zeros(bgra.size(), bgra.type());
+    frame.bgra.data = blank.data;
+    ++frame.timestamp;
     result = backend.process(frame, "person", "sample person", 1);
+    assert(result.status == Status::enrollmentPending);
+    assert(backend.savedItems().empty());
+    frame.bgra.data = bgra.data;
+    ++frame.timestamp;
+    result = backend.process(frame, "person", "sample person", 1);
+    assert(result.status == Status::enrolled);
     assert(result.message.find("Saved a view") != std::string::npos);
+    assert(backend.savedItems().size() == 1 && backend.savedItems()[0].views == 1);
+    ++frame.timestamp;
+    result = backend.process(frame, "person", "sample person", 1);
+    assert(result.status == Status::enrolled && backend.savedItems()[0].views == 2);
     ++frame.timestamp;
     result = backend.process(frame, "person", "sample person");
     assert(result.status == Status::found);

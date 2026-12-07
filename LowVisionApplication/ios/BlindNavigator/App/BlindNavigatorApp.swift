@@ -22,6 +22,23 @@ struct NavigatorView: View {
                     Text(model.demoMode ? "Camera stays off. Results are scripted." : "Everything runs on this device. Hold the iPad upright in portrait orientation.")
                         .font(.callout)
                 }
+                if !model.demoMode && model.running {
+                    Section("Camera and personal enrollment") {
+                        CameraPreview(session: model.session)
+                            .aspectRatio(model.cameraAspectRatio, contentMode: .fit)
+                            .frame(maxWidth: .infinity)
+                            .listRowInsets(EdgeInsets())
+                            .accessibilityHidden(true)
+                        if !model.personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text("\(model.personalName) · \(model.personalViewCount) saved views")
+                            Button(model.enrollNextFrame == 0 ? "Save enrollment view" : "Waiting for a clear view…") { model.enrollView() }
+                                .frame(minHeight: 44).disabled(model.enrollNextFrame != 0)
+                            Button("Save lookalike (not mine)") { model.enrollView(negative: true) }
+                                .frame(minHeight: 44).disabled(model.enrollNextFrame != 0 || model.personalViewCount == 0)
+                            if !model.enrollmentMessage.isEmpty { Text(model.enrollmentMessage).font(.callout) }
+                        }
+                    }
+                }
                 Section("On-device processing") {
                     Text(model.backendReady ? "Models ready · \(model.supportedClasses.count) object categories" : "Models loading or unavailable")
                     Text("Personal recognition works within the loaded detector categories. Items absent from the category picker require an expanded detector model.").font(.caption)
@@ -138,17 +155,6 @@ struct NavigatorView: View {
                         .disabled(!model.soundCuesEnabled && (!model.supportsHaptics || !model.hapticsEnabled))
                     Text("One short cue signals a target; three signal a hazard. Routine speech finishes before updating. Repeat guidance reads the full message.")
                         .font(.callout)
-                }
-                if !model.demoMode && model.running {
-                    if !model.personalName.isEmpty {
-                        Button("Save enrollment view") { model.enrollView() }.frame(minHeight: 44)
-                        Button("Save lookalike (not mine)") { model.enrollView(negative: true) }.frame(minHeight: 44)
-                    }
-                    Section("Camera preview") {
-                        CameraPreview(session: model.session)
-                            .frame(height: 200)
-                            .accessibilityHidden(true)
-                    }
                 }
                 Section("Session details") {
                     Text(model.tracking)
