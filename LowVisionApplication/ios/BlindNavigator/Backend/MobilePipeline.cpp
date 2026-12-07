@@ -88,7 +88,28 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                int selected, const std::string &personal) {
     if (!f.trackingNormal) {
         havePosition = false;
-        return {Status::unavailable, "Tracking unavailable. Guidance paused."};
+        if (!f.allowImageOnly)
+            return {Status::unavailable, "Tracking unavailable. Guidance paused."};
+        // Camera-space recognition remains useful while world coordinates are untrusted.
+        const std::string target = canonical(query), label = personal.empty() ? target : personal;
+        const double width = f.y.height, height = f.y.width;
+        int best = -1;
+        for (size_t i = 0; i < objects.size(); ++i) {
+            const auto &d = objects[i];
+            if (!std::isfinite(d.confidence) || d.confidence < 0 || d.confidence > 1 ||
+                !std::isfinite(d.x1 + d.y1 + d.x2 + d.y2) || d.x1 < 0 || d.y1 < 0 ||
+                d.x2 > width || d.y2 > height || d.x2 <= d.x1 || d.y2 <= d.y1)
+                throw std::invalid_argument("Invalid on-device detection");
+            if (d.confidence >= .25 && canonical(d.category) == target &&
+                (selected == -2 || selected == int(i)) &&
+                (best < 0 || d.confidence > objects[best].confidence)) best = int(i);
+        }
+        if (best < 0) return {Status::searching, "Searching for " + label +
+            " with the camera while spatial tracking recovers."};
+        const double center = (objects[best].x1 + objects[best].x2) / (2 * width);
+        const std::string bearing = center < .35 ? "on the left" : center > .65 ? "on the right" : "in the center";
+        return {Status::found, label + " detected " + bearing +
+            " of the camera view. Distance unavailable while tracking recovers."};
     }
     if (f.sessionID != session) {
         session = f.sessionID;
@@ -248,7 +269,7 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
                                const std::vector<std::string> &classes, const std::string &query,
                                int selected, const std::string &personal) {
     auto result = processImpl(f, objects, classes, query, selected, personal);
-    if (result.status == Status::unavailable || result.status == Status::invalidFrame)
+    if (!f.trackingNormal || result.status == Status::unavailable || result.status == Status::invalidFrame)
         return result;
     if (result.status == Status::found && !personal.empty()) {
         int best = -1;

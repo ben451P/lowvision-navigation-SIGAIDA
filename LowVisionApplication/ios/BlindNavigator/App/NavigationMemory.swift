@@ -199,30 +199,8 @@ struct NearbySearch {
     }
 }
 
-struct RelocalizationRecovery {
-    static let timeout: Double = 12
-    private var waitingSince: Double?
-    private var recovered = false
-    mutating func begin(restoring: Bool, now: Double) {
-        recovered = false
-        waitingSince = restoring ? now : nil
-    }
-    mutating func update(normal: Bool, relocalizing: Bool, now: Double) {
-        if normal { waitingSince = nil }
-        else if relocalizing && waitingSince == nil { waitingSince = now }
-    }
-    mutating func takeTimeout(now: Double) -> Bool {
-        guard !recovered, let since = waitingSince, now - since >= Self.timeout else { return false }
-        didRecover()
-        return true
-    }
-    mutating func didRecover() { recovered = true; waitingSince = nil }
-}
-
 enum RoomSearchGuidance: Equatable {
-    case survey(checked: Int, observed: Int, enclosed: Bool)
-    case approachWall(MapPoint, checked: Int, observed: Int)
-    case faceWall(MapPoint, checked: Int, observed: Int)
+    case scan(sectors: Int, seconds: Double)
     case findDoor
     case doorway(MapPoint, crossing: Bool)
     case enteredRoom
@@ -230,11 +208,9 @@ enum RoomSearchGuidance: Equatable {
 
 // Coverage is per search, never an object-location memory. Only observed boundaries count.
 struct GenericRoomSearch {
-    static let wallDistance = 0.61
     private var origin: MapPoint?
     private var item = ""
-    private var checked = Set<String>()
-    private var facingSince: [String: Double] = [:]
+    private var sweep = RoomSweep()
     private var previousSample: Double?
     private var exitID: String?
     private var exitSide = 1.0
@@ -242,12 +218,7 @@ struct GenericRoomSearch {
     private var previousPosition: MapPoint?
 
     mutating func reset() { self = GenericRoomSearch() }
-    mutating func pause() { facingSince = [:]; previousSample = nil; previousPosition = nil }
-    private func nearestPoint(_ p: MapPoint, on wall: MappedWall) -> MapPoint {
-        let along = min(max(wall.along(p), 0), wall.length)
-        return wall.a.offset(x: (wall.b.x - wall.a.x) * along / wall.length,
-                             z: (wall.b.z - wall.a.z) * along / wall.length)
-    }
+    mutating func pause() { sweep.pause(); previousSample = nil; previousPosition = nil }
     private func boundary(from center: MapPoint, memory: WorldMemory) -> ([MappedWall], Bool) {
         var ids = Set<String>(), enclosed = true
         // Ray enclosure limits the room to the first visible boundary in each direction.
@@ -266,18 +237,18 @@ struct GenericRoomSearch {
                        memory: WorldMemory, now: Double) -> RoomSearchGuidance {
         if item != key { reset(); item = key }
         if origin == nil { origin = here }
-        if let previousSample, now - previousSample > 1 || now <= previousSample { facingSince = [:] }
+        if let previousSample, now - previousSample > 1 || now <= previousSample { sweep.pause() }
         previousSample = now
         defer { previousPosition = here }
         // The user may choose an exit before coverage is complete. Do not keep
-        // directing them toward the previous room's unchecked walls after crossing.
+        // directing them toward the previous room's search area after crossing.
         if let previous = previousPosition, exitID == nil {
             for door in memory.doors where door.stable {
                 guard let wall = memory.walls.first(where: { $0.id == door.wallID }),
                       let t = wall.intersection(from: previous, to: here) else { continue }
                 let hit = previous.offset(x: (here.x - previous.x) * t, z: (here.z - previous.z) * t)
                 guard abs(wall.along(hit) - wall.along(door.point)) <= door.width / 2 else { continue }
-                origin = here; checked = []; facingSince = [:]; entranceID = door.id
+                origin = here; sweep.reset(); entranceID = door.id
                 return .enteredRoom
             }
         }
@@ -287,46 +258,24 @@ struct GenericRoomSearch {
            wall.side(here) * exitSide < -0.35 {
             // Start the next room only after actually crossing near the selected door.
             if abs(wall.along(here) - wall.along(door.point)) < max(door.width / 2, 0.65) {
-                origin = here; checked = []; facingSince = [:]
+                origin = here; sweep.reset()
                 entranceID = id; exitID = nil
                 return .enteredRoom
             }
             // Crossing elsewhere invalidates the old room; do not claim a doorway traversal.
-            origin = here; checked = []; facingSince = [:]; exitID = nil
+            origin = here; sweep.reset(); exitID = nil
         }
-        let (walls, enclosed) = boundary(from: origin!, memory: memory)
+        sweep.observe(forwardX: forwardX, forwardZ: forwardZ, now: now)
+        guard sweep.complete else {
+            return .scan(sectors: sweep.sectors, seconds: sweep.seconds)
+        }
+        let (boundaryWalls, enclosed) = boundary(from: origin!, memory: memory)
+        // With a partial map, consider nearby measured doors after a broad visual sweep.
+        // This is a search attempt, never a claim that every wall/item has been inspected.
+        let walls = enclosed ? boundaryWalls : memory.walls.filter {
+            abs($0.side(origin!)) < 8 && $0.along(origin!) > -8 && $0.along(origin!) < $0.length + 8
+        }
         let boundaryIDs = Set(walls.map(\.id))
-        checked.formIntersection(boundaryIDs)
-        facingSince = facingSince.filter { boundaryIDs.contains($0.key) }
-        let norm = hypot(forwardX, forwardZ)
-        for wall in walls where !checked.contains(wall.id) {
-            let foot = nearestPoint(here, on: wall)
-            let distance = here.distance(foot)
-            let facing = norm > 0.35 && distance > 0.05 &&
-                ((foot.x - here.x) * forwardX + (foot.z - here.z) * forwardZ) / (distance * norm) >= cos(.pi / 6)
-            // About two feet, not contact with the wall; hold view for one second.
-            if distance >= 0.35 && distance <= 0.8 && facing {
-                if facingSince[wall.id] == nil { facingSince[wall.id] = now }
-                if now - facingSince[wall.id]! >= 1 { checked.insert(wall.id) }
-            } else { facingSince[wall.id] = nil }
-        }
-        if let wall = walls.filter({ !checked.contains($0.id) }).min(by: {
-            here.distance(nearestPoint(here, on: $0)) < here.distance(nearestPoint(here, on: $1))
-        }) {
-            exitID = nil
-            let foot = nearestPoint(here, on: wall)
-            let side = wall.side(origin!) >= 0 ? 1.0 : -1.0
-            let goal = foot.offset(x: side * wall.normal.x * Self.wallDistance,
-                                   z: side * wall.normal.z * Self.wallDistance)
-            if here.distance(foot) >= 0.35 && here.distance(foot) <= 0.8 {
-                return .faceWall(foot, checked: checked.count, observed: walls.count)
-            }
-            if memory.blockingWall(from: here, to: goal) == nil {
-                return .approachWall(goal, checked: checked.count, observed: walls.count)
-            }
-            return .survey(checked: checked.count, observed: walls.count, enclosed: enclosed)
-        }
-        guard enclosed else { return .survey(checked: checked.count, observed: walls.count, enclosed: false) }
         let doors = memory.doors.filter { door in
             door.stable && boundaryIDs.contains(door.wallID) && door.id != entranceID &&
                 memory.walls.first(where: { $0.id == door.wallID })?.contains(door.point) == true
@@ -346,5 +295,63 @@ struct GenericRoomSearch {
         let goal = crossing ? door.point.offset(x: -wall.normal.x * exitSide * 0.8, z: -wall.normal.z * exitSide * 0.8) : entry
         guard memory.blockingWall(from: here, to: goal, ignoring: crossing ? wall.id : nil) == nil else { return .findDoor }
         return .doorway(goal, crossing: crossing)
+    }
+}
+
+
+// Camera heading coverage replaces instructions to walk toward walls. Time alone
+// cannot complete a scan, nor can a quick spin or pointing the camera at the floor.
+struct RoomSweep {
+    private var dwell = Array(repeating: 0.0, count: 8)
+    private var previous: (time: Double, sector: Int)?
+    var sectors: Int { dwell.filter { $0 >= 1 }.count }
+    var seconds: Double { dwell.reduce(0, +) }
+    var complete: Bool { sectors == 8 && seconds >= 12 }
+    mutating func reset() { self = RoomSweep() }
+    mutating func pause() { previous = nil }
+    mutating func observe(forwardX: Double, forwardZ: Double, now: Double) {
+        guard hypot(forwardX, forwardZ) > 0.5 else { pause(); return }
+        let angle = atan2(forwardZ, forwardX) + .pi
+        let sector = min(7, Int(angle / (2 * .pi) * 8))
+        if let previous, previous.sector == sector {
+            let dt = now - previous.time
+            if dt > 0 && dt <= 1 { dwell[sector] += dt }
+        }
+        previous = (now, sector)
+    }
+}
+
+// Only aligned, measured wall segments are used. Retreating suppresses warnings;
+// an extremely close stationary camera gets a warning even without a motion baseline.
+struct WallProximity {
+    private var previous: (point: MapPoint, time: Double)?
+    mutating func reset() { previous = nil }
+    mutating func warning(from here: MapPoint, memory: WorldMemory, now: Double) -> String? {
+        defer {
+            if previous == nil || now - previous!.time >= 0.2 || now <= previous!.time {
+                previous = (here, now)
+            }
+        }
+        func distance(_ point: MapPoint, _ wall: MappedWall) -> Double {
+            let along = min(max(wall.along(point), 0), wall.length)
+            return point.distance(wall.a.offset(x: (wall.b.x - wall.a.x) * along / wall.length,
+                                                z: (wall.b.z - wall.a.z) * along / wall.length))
+        }
+        for wall in memory.walls where wall.length > 0.7 {
+            let range = distance(here, wall)
+            guard range < 0.9 else { continue }
+            var closing = 0.0
+            if let previous {
+                let dt = now - previous.time
+                if dt >= 0.15 && dt <= 1 && previous.point.distance(here) / dt < 2.5 {
+                    closing = (distance(previous.point, wall) - range) / dt
+                }
+            }
+            if closing < -0.05 { continue }
+            if range < 0.45 || closing > 0.1 {
+                return "Caution: wall or mapped surface very close. Pause and check your surroundings."
+            }
+        }
+        return nil
     }
 }

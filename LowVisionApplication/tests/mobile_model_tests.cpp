@@ -66,6 +66,14 @@ int main(int argc, char **argv) {
     ++frame.timestamp;
     result = backend.process(frame, "person", "sample person");
     assert(result.status == Status::found);
+    frame.trackingNormal = false;
+    frame.allowImageOnly = true;
+    ++frame.timestamp;
+    result = backend.process(frame, "person", "sample person");
+    assert(result.status == Status::found && result.distanceMeters == -1);
+    assert(result.targetWorld.empty() && result.doorWorld.empty());
+    frame.trackingNormal = true;
+    frame.allowImageOnly = false;
     ++frame.timestamp;
     result = backend.process(frame, "person", "sample person", 2);
     assert(result.message.find("Saved a lookalike") != std::string::npos);

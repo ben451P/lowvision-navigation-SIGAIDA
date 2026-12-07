@@ -89,7 +89,7 @@ Result Backend::process(const Frame &f, const std::string &target, const std::st
             return {Status::invalidFrame, "Invalid camera intrinsics."};
     if (!impl)
         return {};
-    if (!f.trackingNormal)
+    if (!f.trackingNormal && !f.allowImageOnly)
         return {Status::unavailable, "Tracking unavailable. Guidance paused."};
     if (f.intrinsics[0] <= 0 || f.intrinsics[4] <= 0 || !f.bgra.data ||
         f.bgra.width != f.y.height || f.bgra.height != f.y.width ||

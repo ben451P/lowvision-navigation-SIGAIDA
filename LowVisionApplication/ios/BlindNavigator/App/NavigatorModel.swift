@@ -38,7 +38,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     private var roomSearch = GenericRoomSearch()
     @Published var roomSearchStatus = "Room coverage has not started."
     var isPersonalSearch: Bool { !personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var recovery = RelocalizationRecovery()
+    private var wallProximity = WallProximity()
+    private var wallWarning: String?
     private var freshAfterRecovery = false
     @Published var waitingForRelocalization = false
     private var motionWasNormal = false
@@ -302,20 +303,14 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             return "\(bearing), about \(String(format: "%.1f", here.distance(goal))) meters"
         }
         switch decision {
-        case .survey(let checked, let observed, _):
-            roomSearchStatus = "\(checked)/\(observed) observed walls checked; room boundary incomplete."
-            return "Searching for \(target). Look around the room to reveal the remaining walls."
-        case .approachWall(let goal, let checked, let observed):
-            roomSearchStatus = "\(checked)/\(observed) observed walls checked."
-            return "Searching for \(target). Wall viewing position \(direction(goal)). Stop about two feet from the wall and face it."
-        case .faceWall(let goal, let checked, let observed):
-            roomSearchStatus = "\(checked)/\(observed) observed walls checked."
-            return "At the wall viewing position. Face the wall \(direction(goal)) and hold the camera steady briefly."
+        case .scan(let sectors, let seconds):
+            roomSearchStatus = "\(sectors)/8 viewing directions checked · \(Int(seconds)) seconds looking around."
+            return "Searching for \(target). Slowly look around from where you are, holding the camera outward. There is no need to approach walls."
         case .findDoor:
-            roomSearchStatus = "Observed room boundary checked. Looking for a usable exit."
-            return "No \(target) found after checking the observed walls. Look for a door to try another room."
+            roomSearchStatus = "Camera sweep completed. Looking for a usable exit."
+            return "No \(target) found during this camera sweep. Look for a door to try another room."
         case .doorway(let goal, let crossing):
-            roomSearchStatus = "Observed room boundary checked; trying an exit."
+            roomSearchStatus = "Camera sweep completed; trying an exit."
             return crossing ? "If the opening is clear, continue through the doorway \(direction(goal)) to search another room." : "No \(target) found here. Doorway \(direction(goal)); check that it is open."
         case .enteredRoom:
             roomSearchStatus = "Entered another area; room coverage reset."
@@ -344,7 +339,6 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         persistWorld()
         // A fresh AR origin cannot reuse the saved world's positions or obstacle geometry.
         generation = UUID()
-        recovery.didRecover()
         waitingForRelocalization = false
         freshAfterRecovery = true
         session.pause()
@@ -357,6 +351,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         roomSearch.reset()
         worldNavigator.reset()
         motionWasNormal = false
+        wallProximity.reset()
+        wallWarning = nil
         if enrollNextFrame != 0 { enrollmentMessage = "Capture interrupted by tracking restart. Tap Save enrollment view again." }
         enrollNextFrame = 0
         worker.async { self.backend.resetMotion() }
@@ -597,7 +593,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 sessionID = room.id
                 UserDefaults.standard.set(room.id, forKey: "lastEnvironmentMap")
                 activeRoomName = room.name
-                memoryStatus = "Restoring \(room.name) automatically. Live finding will resume if alignment times out."
+                memoryStatus = "Restoring \(room.name) automatically. Live recognition continues while alignment keeps trying."
             } catch {
                 starting = false
                 message = "Cannot restore room: \(error.localizedDescription). Choose New room to create a separate map."
@@ -611,6 +607,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
         lastMapSave = Date.distantPast
         motionWasNormal = false
+        wallProximity.reset()
+        wallWarning = nil
         worker.async { self.backend.resetMotion() }
         do {
             world = FileManager.default.fileExists(atPath: worldURL.path)
@@ -625,7 +623,6 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         roomSearch.reset()
         freshAfterRecovery = false
         waitingForRelocalization = config.initialWorldMap != nil
-        recovery.begin(restoring: waitingForRelocalization, now: ProcessInfo.processInfo.systemUptime)
         lastGeometryUpdate = .distantPast
         frameID = 0
         lastSubmitted = 0
@@ -642,10 +639,6 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             if self.enrollNextFrame != 0 && !self.busy && ProcessInfo.processInfo.systemUptime >= self.enrollmentDeadline {
                 self.enrollNextFrame = 0
                 self.enrollmentMessage = "No view was saved within 20 seconds. Check the category and lighting, then tap Save enrollment view again."
-            }
-            if self.recovery.takeTimeout(now: ProcessInfo.processInfo.systemUptime) {
-                self.recoverLiveFinding()
-                return
             }
             if Date().timeIntervalSince(self.lastFrameAt) > 2 {
                 self.stop(reason: "Camera frames stopped. Start a new session.")
@@ -741,8 +734,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         switch frame.camera.trackingState {
         case .normal:
             tracking = "Tracking normal"
+            if waitingForRelocalization { memoryStatus = "Saved surroundings aligned. Remembered locations are available." }
             waitingForRelocalization = false
-            recovery.update(normal: true, relocalizing: false, now: ProcessInfo.processInfo.systemUptime)
         case .notAvailable: tracking = "Tracking unavailable"
         case .limited(let reason):
             switch reason {
@@ -751,24 +744,39 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             case .relocalizing:
                 tracking = "Restoring saved coordinates"
                 waitingForRelocalization = true
-                recovery.update(normal: false, relocalizing: true, now: ProcessInfo.processInfo.systemUptime)
             default: tracking = "Initializing tracking"
             }
         }
-        guard case .normal = frame.camera.trackingState else {
-            if motionWasNormal { worker.async { self.backend.resetMotion() } }
+        let spatialReady: Bool
+        if case .normal = frame.camera.trackingState { spatialReady = true } else { spatialReady = false }
+        if !spatialReady {
+            if motionWasNormal {
+                worker.async { self.backend.resetMotion() }
+                feedback.pauseGuidance("Spatial directions paused. Live camera recognition continues while tracking recovers.")
+            }
             motionWasNormal = false
             worldNavigator.reset()
             roomSearch.pause()
-            message = waitingForRelocalization
-                ? "Restoring saved coordinates. Live finding will restart automatically if alignment does not finish."
-                : "\(tracking). Waiting for reliable tracking."
-            feedback.pauseGuidance(message)
-            return
+            wallProximity.reset()
+            wallWarning = nil
+            if case .notAvailable = frame.camera.trackingState {
+                message = "Camera tracking unavailable. Waiting for camera recovery."
+                feedback.pauseGuidance(message)
+                return
+            }
+            memoryStatus = waitingForRelocalization
+                ? "Live recognition is active. Saved-map alignment keeps trying in the background."
+                : "Live recognition is active while spatial tracking initializes."
+        } else {
+            motionWasNormal = true
+            updateGeometry(frame)
+            wallWarning = wallProximity.warning(from: point(frame), memory: world, now: frame.timestamp)
+            if let wallWarning {
+                message = wallWarning
+                feedback.announce(wallWarning, hazard: true)
+            }
         }
-        motionWasNormal = true
-        updateGeometry(frame)
-        if frame.worldMappingStatus == .mapped && Date().timeIntervalSince(lastMapSave) >= 20 && !activeRoomName.isEmpty {
+        if spatialReady && frame.worldMappingStatus == .mapped && Date().timeIntervalSince(lastMapSave) >= 20 && !activeRoomName.isEmpty {
             saveRoom()
         }
         guard !busy, frame.timestamp - lastSubmitted >= 0.2 else { return }
@@ -828,18 +836,22 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                     self.feedback.pauseGuidance(self.message)
                     return
                 }
-                guard let latest = self.session.currentFrame,
-                      case .normal = latest.camera.trackingState else { return }
+                guard let latest = self.session.currentFrame else { return }
+                let latestSpatialReady: Bool
+                if case .normal = latest.camera.trackingState { latestSpatialReady = true } else { latestSpatialReady = false }
+                if case .notAvailable = latest.camera.trackingState { return }
+                // Never deliver a spatial result across loss or recovery of alignment.
+                guard spatialReady == latestSpatialReady else { return }
                 self.diagnostics = details
                 self.lastResultAt = Date()
-                if result.doorWorld.count == 3 {
+                if latestSpatialReady && result.doorWorld.count == 3 {
                     self.world.observeDoor(MapPoint(x: result.doorWorld[0].doubleValue,
                         y: result.doorWorld[1].doubleValue, z: result.doorWorld[2].doubleValue),
                         width: result.doorWidth, now: Date().timeIntervalSince1970)
                     self.doorStatus = "Door candidate observed. Stable matches near mapped walls are saved automatically."
                 } else { self.doorStatus = "Learning available doors in the background." }
                 if result.status != "searching" { self.roomSearch.pause() }
-                if !personal.isEmpty, result.status == "found", result.targetWorld.count == 3 {
+                if latestSpatialReady, !personal.isEmpty, result.status == "found", result.targetWorld.count == 3 {
                     let identity = "personal:" + personal
                     self.world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
                         y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
@@ -847,8 +859,13 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                     self.worldNavigator.reset()
                     self.nearbySearch.reset()
                 }
-                self.message = result.status == "searching" && enrollment == 0
+                self.message = latestSpatialReady && result.status == "searching" && enrollment == 0
                     ? (self.routeGuidance(latest, nativeTarget: result.targetWorld) ?? result.message) : result.message
+                if let warning = self.wallWarning, latestSpatialReady {
+                    self.message = warning
+                    self.feedback.announce(warning, hazard: true)
+                    return
+                }
                 if enrollment != 0 || Date().timeIntervalSince(self.lastListRefresh) >= 3 { self.refreshSavedState() }
                 // An unavailable response must cancel prior target feedback.
                 if result.status == "unavailable" || result.status == "invalidFrame" { self.feedback.pauseGuidance(result.message) }

@@ -88,46 +88,50 @@ import Foundation
             time += 0.5
             return coverage.next(item: key, from: point, forwardX: fx, forwardZ: fz, memory: room, now: time)
         }
-        guard case .approachWall(_, checked: 0, observed: 4) = step(p(0, 0), 1, 0) else { fatalError("Start with room coverage") }
-        // Distance alone, facing away, or looking down cannot check a wall.
-        for _ in 0..<4 { _ = step(p(1.4, 0), -1, 0) }
-        guard case .faceWall(_, checked: 0, observed: 4) = step(p(1.4, 0), 0, 0) else { fatalError("Require camera facing wall") }
-        _ = step(p(1.4, 0), 1, 0)
-        coverage.pause()
-        guard case .faceWall(_, checked: 0, observed: 4) = step(p(1.4, 0), 1, 0) else { fatalError("Tracking pause breaks dwell") }
-        for _ in 0..<2 { _ = step(p(1.4, 0), 1, 0) }
-        guard case .approachWall(_, checked: 1, observed: 4) = step(p(0, 0), 1, 0) else { fatalError("One wall checked") }
-        for (point, fx, fz) in [(p(-1.4, 0), -1.0, 0.0), (p(0, -1.4), 0.0, -1.0), (p(0, 1.4), 0.0, 1.0)] {
-            for _ in 0..<3 { _ = step(point, fx, fz) }
+        guard case .scan(sectors: 0, seconds: 0) = step(p(0, 0), 1, 0) else { fatalError("Scan from current position") }
+        for _ in 0..<40 { _ = step(p(0, 0), 1, 0) }
+        guard case .scan = step(p(0, 0), 1, 0) else { fatalError("Time alone must not finish coverage") }
+        coverage.reset()
+        // Check eight headings without walking toward any wall.
+        for i in 0..<8 {
+            let angle = (Double(i) + 0.5) * .pi / 4 - .pi
+            for _ in 0..<4 { _ = step(p(0, 0), cos(angle), sin(angle)) }
         }
-        guard case .doorway(_, crossing: false) = step(p(0, 0), 1, 0) else { fatalError("Exit only after all walls checked") }
+        guard case .doorway(_, crossing: false) = step(p(0, 0), 1, 0) else { fatalError("Broad stationary sweep enables exit") }
         guard case .doorway(_, crossing: true) = step(p(1.3, 0), 1, 0) else { fatalError("Approach then cross doorway") }
         assert(step(p(2.5, 0), 1, 0) == .enteredRoom)
-        guard case .approachWall(_, checked: 0, _) = step(p(0, 0), 1, 0, key: "chair") else { fatalError("New category resets coverage") }
+        guard case .scan(sectors: 0, seconds: 0) = step(p(2.5, 0), 1, 0) else { fatalError("Crossing resets scan") }
+        guard case .scan(sectors: 0, seconds: 0) = step(p(0, 0), 1, 0, key: "chair") else { fatalError("New category resets scan") }
         coverage.reset()
-        room.walls = [roomWalls[0]]
-        _ = step(p(0, 0), 1, 0)
-        for _ in 0..<3 { _ = step(p(1.4, 0), 1, 0) }
-        assert(step(p(1.4, 0), 1, 0) == .survey(checked: 1, observed: 1, enclosed: false))
-        coverage.reset()
-        room.walls = roomWalls
         _ = step(p(0, 0), 1, 0)
         _ = step(p(1.7, 0), 1, 0)
-        assert(step(p(2.5, 0), 1, 0) == .enteredRoom) // User chooses exit early.
-        print("Generic room search: orientation/dwell, tracking pause, enclosure, wall coverage, doorway crossing and category reset passed.")
-        // Restoration has a bounded deadline; successful alignment cancels it.
-        var recovery = RelocalizationRecovery()
-        recovery.begin(restoring: true, now: 100)
-        assert(!recovery.takeTimeout(now: 111))
-        assert(recovery.takeTimeout(now: 112))
-        assert(!recovery.takeTimeout(now: 200)) // Never an automatic reset loop.
-        recovery.begin(restoring: true, now: 300)
-        recovery.update(normal: true, relocalizing: false, now: 305)
-        assert(!recovery.takeTimeout(now: 400))
-        recovery.update(normal: false, relocalizing: true, now: 410)
-        assert(recovery.takeTimeout(now: 422))
-        recovery.begin(restoring: false, now: 500)
-        assert(!recovery.takeTimeout(now: 600)) // Fresh-session initialization is not restoration.
+        assert(step(p(2.5, 0), 1, 0) == .enteredRoom)
+        var sweep = RoomSweep()
+        for i in 0..<8 {
+            let angle = (Double(i) + 0.5) * .pi / 4 - .pi
+            sweep.observe(forwardX: cos(angle), forwardZ: sin(angle), now: Double(i) * 0.1)
+        }
+        assert(!sweep.complete && sweep.seconds == 0) // Quick spin is not an adequate scan.
+        sweep.observe(forwardX: 1, forwardZ: 0, now: 10)
+        sweep.pause()
+        sweep.observe(forwardX: 1, forwardZ: 0, now: 10.5)
+        assert(sweep.seconds == 0) // Do not count time while tracking/recognition is paused.
+        for i in 1...20 { sweep.observe(forwardX: 0, forwardZ: 0, now: 11 + Double(i)) }
+        assert(!sweep.complete) // Looking down does not cover the room.
+        var proximity = WallProximity()
+        let barrier = WorldMemory(walls: [roomWalls[0]])
+        assert(proximity.warning(from: p(0, 0), memory: barrier, now: 0) == nil)
+        assert(proximity.warning(from: p(1, 0), memory: barrier, now: 0.5) == nil)
+        assert(proximity.warning(from: p(1.3, 0), memory: barrier, now: 1) != nil)
+        assert(proximity.warning(from: p(1.1, 0), memory: barrier, now: 1.5) == nil) // Retreat.
+        proximity.reset()
+        assert(proximity.warning(from: p(1.3, 0), memory: barrier, now: 2) == nil) // Stationary at .7 m.
+        assert(proximity.warning(from: p(1.7, 0), memory: barrier, now: 2.5) != nil)
+        assert(proximity.warning(from: p(1.7, 0), memory: barrier, now: 3) != nil) // Very close even stationary.
+        assert(proximity.warning(from: p(1.5, 0), memory: barrier, now: 3.5) == nil)
+        proximity.reset()
+        assert(proximity.warning(from: p(1.7, 5), memory: barrier, now: 4) == nil) // Beyond wall segment.
+        print("Room sweep and wall proximity: stationary coverage, dwell, crossing resets, approach, retreat and close-range warnings passed.")
         print("World navigation: direct paths, wall blocking, automatic stable doors, crossing/return, blocked detours, frequency persistence and personal clearing passed.")
     }
 }

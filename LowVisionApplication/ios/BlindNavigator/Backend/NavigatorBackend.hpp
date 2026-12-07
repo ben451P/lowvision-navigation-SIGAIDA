@@ -24,6 +24,7 @@ struct Frame {
     std::array<float, 16> cameraToWorld{}; // Column-major, meters.
     std::array<float, 9> intrinsics{};     // Column-major, native image pixels.
     bool trackingNormal = false;
+    bool allowImageOnly = false; // Live recognition during relocalization; no spatial outputs.
 };
 enum class Status { unavailable, searching, found, hazard, invalidFrame, readyToEnroll, enrollmentPending, enrolled };
 struct Result {

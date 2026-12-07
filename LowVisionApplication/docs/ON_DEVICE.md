@@ -475,7 +475,7 @@ The unsigned Release iphoneos build passed. Live image capture/framing still req
 iPad test; no installation or changes to existing iPad enrollments were performed here.
 
 
-### Personal recall versus generic room search (current)
+### Personal recall versus generic room search (previous wall-coverage policy)
 
 Only enrolled personal-item names identify remembered objects. The native mobile
 pipeline writes and reads object-location records only for personal searches. Generic
@@ -510,3 +510,46 @@ Door detections do not establish whether an opening is clear. These behaviors ne
 physical iPad testing, especially wall extent updates and room transitions. Automated
 checks cover category storage exclusion, personal recall, camera-facing dwell, incomplete
 boundaries, complete-room exits and crossing resets; the detector model is unchanged.
+
+
+### Continuous alignment, camera sweeps and wall warnings (current)
+
+Saved-map restoration no longer times out after 12 seconds. The selected ARWorldMap
+stays attached to the active ARSession so ARKit can continue relocalizing as familiar
+views appear. The detector and personal encoder keep processing current camera images
+while tracking is limited. This is concurrent live recognition and ARKit restoration
+in the same session, not a second camera session or an OS background task. It attempts
+the selected environment map, not every stored map simultaneously.
+
+During limited tracking, image-only results can identify the target and its left/center/
+right position in the camera view. They cannot read/write object locations, report
+world-space distances, emit door coordinates, or guide toward remembered positions.
+Spatial guidance resumes automatically on normal tracking, only for a missing target;
+a live match continues to take priority. Results spanning a tracking-state change are
+discarded. The user can explicitly abandon restoration and start a fresh map. Camera
+unavailability, interruptions, and session failure still pause or stop the search.
+Apple's restoration state contract:
+https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality
+
+Generic search no longer asks anyone to approach walls. A RoomSweep accumulates
+camera-facing time in eight horizontal heading sectors: at least one second in each
+and twelve seconds overall. Looking down, quick spins, gaps longer than one second,
+and paused tracking/inference do not contribute dwell. Once that broad sweep completes,
+the app can suggest a stable reachable doorway; incomplete wall enclosure alone no
+longer prevents trying a measured exit. Door crossing or a new search resets coverage.
+The app describes this as a camera sweep, never proof the entire room is empty.
+
+Aligned mapped surfaces produce priority wall-proximity warnings when approached
+within 0.9 m at more than 0.1 m/s, or when already within 0.45 m even while stationary.
+Retreating suppresses warnings. Distances are to finite wall segments, with a short
+motion baseline to reduce frame-to-frame jitter. Tracking loss clears the baseline
+and suppresses geometry warnings until alignment/tracking recovers. The warnings use
+the existing speech/cue cooldown and override ordinary search/navigation messages.
+They are based on device position and mapped surfaces; missing geometry or holding
+the device away from the body limits their coverage. No doorway is assumed open.
+
+Validation: the native tests exercise image-only recognition (including a real personal
+encoder match) without spatial reads/writes, and restoration to aligned recall. Swift
+tests exercise stationary camera-sweep coverage, insufficient scans, tracking pauses,
+door transitions, wall approach/retreat and extreme proximity. Device-specific ARKit
+relocalization, geometry quality and actual user movement still need iPad testing.

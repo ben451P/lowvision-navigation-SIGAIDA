@@ -116,6 +116,13 @@ int main(int argc, char **argv) {
     f.trackingNormal = false;
     result = process(target);
     assert(result.status == Status::unavailable);
+    f.allowImageOnly = true;
+    result = process(target, 0, "my person");
+    assert(result.status == Status::found && result.distanceMeters == -1);
+    assert(result.targetWorld.empty() && result.doorWorld.empty());
+    result = process({}, -1, "my person");
+    assert(result.status == Status::searching && result.targetWorld.empty());
+    f.allowImageOnly = false;
     f.trackingNormal = true;
     auto bad = target;
     bad[0].x2 = 481;
@@ -158,6 +165,17 @@ int main(int argc, char **argv) {
         assert(persistent.locations().size() == 1);
         assert(persistent.locations()[0].seen == f.wallTime);
         assert(persistent.locations()[0].personal == "my item");
+        f.trackingNormal = false;
+        f.allowImageOnly = true;
+        ++f.timestamp;
+        result = persistent.process(f, target, classes, "person", 0, "unaligned item");
+        assert(result.status == Status::found && result.targetWorld.empty() && result.doorWorld.empty());
+        assert(persistent.locations().size() == 1); // Never persist an unaligned observation.
+        ++f.timestamp;
+        result = persistent.process(f, {}, classes, "person", -1, "my item");
+        assert(result.status == Status::searching && result.targetWorld.empty());
+        f.trackingNormal = true;
+        f.allowImageOnly = false;
     }
     {
         MobilePipeline reopened(schema, db);

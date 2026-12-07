@@ -76,7 +76,7 @@ struct NavigatorView: View {
                     Button(model.savingRoom ? "Saving room…" : "Save environment map") { model.saveRoom() }
                         .disabled(!model.running || model.demoMode || model.savingRoom)
                     Button("Start a separate environment map") { model.newRoom() }
-                    Text("Saved maps restore automatically when possible. If alignment stalls, live finding restarts after 12 seconds. Saved memories remain intact.").font(.caption)
+                    Text("Saved-map alignment keeps trying while live camera recognition runs. Remembered-location guidance becomes available after alignment succeeds.").font(.caption)
                 }
                 Section("World-coordinate navigation") {
                     Text(model.doorStatus)
@@ -85,7 +85,7 @@ struct NavigatorView: View {
                         Text("Personal items: follow their saved positions directly, using known doorways when a wall blocks the path.").font(.caption)
                     } else {
                         Text(model.roomSearchStatus)
-                        Text("Category search: check the observed room walls from about two feet away while facing them. Once the mapped boundary is checked, try a door to another room. Category-object positions are not remembered.").font(.caption)
+                        Text("Category search: slowly look around from where you are. After a sustained camera sweep, try a measured doorway to another area. You do not need to approach walls. Category-object positions are not remembered.").font(.caption)
                     }
                 }
                 Section("Clear saved memory") {
@@ -132,7 +132,7 @@ struct NavigatorView: View {
                     }
                     if model.running && !model.demoMode {
                         if model.waitingForRelocalization {
-                            Button("Skip alignment — resume live finding") { model.recoverLiveFinding() }
+                            Button("Stop alignment — start a fresh map") { model.recoverLiveFinding() }
                         } else {
                             if model.tracking != "Tracking normal" {
                                 Button("Restart live tracking") { model.recoverLiveFinding() }
