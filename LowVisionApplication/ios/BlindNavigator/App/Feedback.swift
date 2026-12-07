@@ -199,7 +199,12 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     /// A hazard warning: interrupts speech, pauses proximity beeps and plays three quick cues.
     func hazard(_ phrase: String) {
         proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
-        if say(phrase, priority: .hazard) { playCue(hazard: true, distance: nil) }
+        if say(phrase, priority: .hazard) {
+            // An active target beacon must not mask the collision warning.
+            stopProximity()
+            proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
+            playCue(hazard: true, distance: nil)
+        }
     }
 
     /// One target cue, used when proximity cues are off.

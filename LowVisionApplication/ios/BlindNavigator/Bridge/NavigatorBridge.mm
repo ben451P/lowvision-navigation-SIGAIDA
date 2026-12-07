@@ -216,7 +216,6 @@ NavigatorResult *failed(const char *error) {
         for (int r = 0; r < 3; ++r)
             input.intrinsics[c * 3 + r] = k.columns[c][r];
     input.trackingNormal = frame.camera.trackingState == ARTrackingStateNormal;
-    input.allowImageOnly = frame.camera.trackingState == ARTrackingStateLimited;
     try {
         // Core Image honors the camera's color attachments and full/video range.
         // EXIF 6 is the clockwise rotation used by the existing companion path.

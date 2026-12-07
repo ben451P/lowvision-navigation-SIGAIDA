@@ -116,13 +116,6 @@ int main(int argc, char **argv) {
     f.trackingNormal = false;
     result = process(target);
     assert(result.status == Status::unavailable);
-    f.allowImageOnly = true;
-    result = process(target, 0, "my person");
-    assert(result.status == Status::found && result.distanceMeters == -1);
-    assert(result.targetWorld.empty() && result.doorWorld.empty());
-    result = process({}, -1, "my person");
-    assert(result.status == Status::searching && result.targetWorld.empty());
-    f.allowImageOnly = false;
     f.trackingNormal = true;
     auto bad = target;
     bad[0].x2 = 481;
@@ -165,17 +158,6 @@ int main(int argc, char **argv) {
         assert(persistent.locations().size() == 1);
         assert(persistent.locations()[0].seen == f.wallTime);
         assert(persistent.locations()[0].personal == "my item");
-        f.trackingNormal = false;
-        f.allowImageOnly = true;
-        ++f.timestamp;
-        result = persistent.process(f, target, classes, "person", 0, "unaligned item");
-        assert(result.status == Status::found && result.targetWorld.empty() && result.doorWorld.empty());
-        assert(persistent.locations().size() == 1); // Never persist an unaligned observation.
-        ++f.timestamp;
-        result = persistent.process(f, {}, classes, "person", -1, "my item");
-        assert(result.status == Status::searching && result.targetWorld.empty());
-        f.trackingNormal = true;
-        f.allowImageOnly = false;
     }
     {
         MobilePipeline reopened(schema, db);
@@ -297,14 +279,14 @@ int main(int argc, char **argv) {
         s.trackingNormal = false;
         s.timestamp += 1;
         assert(scene.process(s, room, classes, "").scene.empty());
-        s.allowImageOnly = true;
+        // Fresh/recovered tracking starts a new motion baseline, then detects approach again.
+        s.trackingNormal = true;
+        s.sessionID = "fresh-after-timeout";
         ++s.timestamp;
-        described = scene.process(s, room, classes, "");
-        assert(described.scene.size() == 3 && described.status == Status::searching);
-        for (const auto &object : described.scene)
-            assert(object.distanceMeters == -1 && object.world.empty());
-        assert(described.targetWorld.empty() && described.doorWorld.empty());
-        assert(scene.locations().empty());
+        assert(scene.process(s, obstacle, classes, "").status != Status::hazard);
+        ++s.timestamp;
+        s.cameraToWorld[14] -= .3f;
+        assert(scene.process(s, obstacle, classes, "").status == Status::hazard);
         scene.clear(true);
         assert(scene.locations().empty()); // No category locations were created.
         scene.clear(false);
@@ -312,5 +294,5 @@ int main(int argc, char **argv) {
         std::filesystem::remove(sceneDb);
     }
     std::cout << "Mobile pipeline: direction, padded depth, hazard priority, rejection, session "
-                 "memory, invalid frames, scene description and personal-only memory passed.\n";
+                 "memory and invalid frames passed.\n";
 }

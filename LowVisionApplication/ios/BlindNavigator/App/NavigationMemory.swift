@@ -199,6 +199,26 @@ struct NearbySearch {
     }
 }
 
+struct RelocalizationRecovery {
+    static let timeout: Double = 12
+    private var waitingSince: Double?
+    private var recovered = false
+    mutating func begin(restoring: Bool, now: Double) {
+        recovered = false
+        waitingSince = restoring ? now : nil
+    }
+    mutating func update(normal: Bool, relocalizing: Bool, now: Double) {
+        if normal { waitingSince = nil }
+        else if relocalizing && waitingSince == nil { waitingSince = now }
+    }
+    mutating func takeTimeout(now: Double) -> Bool {
+        guard !recovered, let since = waitingSince, now - since >= Self.timeout else { return false }
+        didRecover()
+        return true
+    }
+    mutating func didRecover() { recovered = true; waitingSince = nil }
+}
+
 enum RoomSearchGuidance: Equatable {
     case scan(sectors: Int, seconds: Double)
     case findDoor

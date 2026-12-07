@@ -182,7 +182,7 @@ struct PlacesScreen: View {
                 Button(model.savingRoom ? "Saving map…" : "Save environment map now") { model.saveRoom() }
                     .disabled(!model.running || model.demoMode || model.savingRoom)
                 Button("Start a separate environment map") { model.newRoom() }
-                Text("A map lets the app remember where things were in your home. It saves automatically while you search and restores when you start again. Alignment keeps trying while live camera recognition runs. Remembered directions become available once alignment succeeds.")
+                Text("A map lets the app remember where things were in your home. It saves automatically while you search and restores when you start again. If alignment stalls for 12 seconds, fresh tracking restarts so collision warnings can resume. Saved locations remain stored but need alignment before directions work.")
                     .font(.footnote)
             } header: { Text("Saved environment map") }
 

@@ -88,28 +88,7 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                int selected, const std::string &personal) {
     if (!f.trackingNormal) {
         havePosition = false;
-        if (!f.allowImageOnly)
-            return {Status::unavailable, "Tracking unavailable. Guidance paused."};
-        // Camera-space recognition remains useful while world coordinates are untrusted.
-        const std::string target = canonical(query), label = personal.empty() ? target : personal;
-        const double width = f.y.height, height = f.y.width;
-        int best = -1;
-        for (size_t i = 0; i < objects.size(); ++i) {
-            const auto &d = objects[i];
-            if (!std::isfinite(d.confidence) || d.confidence < 0 || d.confidence > 1 ||
-                !std::isfinite(d.x1 + d.y1 + d.x2 + d.y2) || d.x1 < 0 || d.y1 < 0 ||
-                d.x2 > width || d.y2 > height || d.x2 <= d.x1 || d.y2 <= d.y1)
-                throw std::invalid_argument("Invalid on-device detection");
-            if (d.confidence >= .25 && canonical(d.category) == target &&
-                (selected == -2 || selected == int(i)) &&
-                (best < 0 || d.confidence > objects[best].confidence)) best = int(i);
-        }
-        if (best < 0) return {Status::searching, "Searching for " + label +
-            " with the camera while spatial tracking recovers."};
-        const double center = (objects[best].x1 + objects[best].x2) / (2 * width);
-        const std::string bearing = center < .35 ? "on the left" : center > .65 ? "on the right" : "in the center";
-        return {Status::found, label + " detected " + bearing +
-            " of the camera view. Distance unavailable while tracking recovers."};
+        return {Status::unavailable, "Tracking unavailable. Guidance paused."};
     }
     if (f.sessionID != session) {
         session = f.sessionID;
@@ -204,7 +183,6 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                     (hazardDepth < 0 ? "estimated nearby" : "nearby") +
                                     ". Pause and check your surroundings."};
     }
-    // No target: describe the scene. process() attaches every recognized object.
     if (target.empty() && personal.empty())
         return {Status::searching, "Describing what is in view."};
     if (std::none_of(classes.begin(), classes.end(),
@@ -274,17 +252,6 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
     auto result = processImpl(f, objects, classes, query, selected, personal);
     if (result.status == Status::unavailable || result.status == Status::invalidFrame)
         return result;
-    if (!f.trackingNormal) {
-        // Describe and Find remain live during map alignment, without any world-space output.
-        if (query.empty() && personal.empty()) result.message = "Describing what is in view.";
-        for (const auto &d : objects)
-            if (d.confidence >= .25)
-                result.scene.push_back({d.category, d.confidence, direction(d, f.y.height)});
-        std::stable_sort(result.scene.begin(), result.scene.end(), [](const auto &a, const auto &b) {
-            return a.confidence > b.confidence;
-        });
-        return result;
-    }
     if (result.status == Status::found && !personal.empty()) {
         int best = -1;
         for (size_t i = 0; i < objects.size(); ++i)
@@ -361,5 +328,4 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
     });
     return result;
 }
-
 } // namespace navigator

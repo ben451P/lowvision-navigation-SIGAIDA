@@ -69,7 +69,6 @@ Result Backend::sample(const std::string &path) {
 }
 Result Backend::process(const Frame &f, const std::string &target, const std::string &personal,
                         int enrollment) {
-    // An empty target is valid: it requests a scene description instead of a search.
     if (f.sessionID.empty() || !std::isfinite(f.timestamp) || !f.y.data ||
         !f.cbcr.data || !f.y.width || !f.y.height || f.y.width > 8192 || f.y.height > 8192 ||
         f.y.bytesPerRow < f.y.width || f.cbcr.bytesPerRow < f.cbcr.width * 2 ||
@@ -90,7 +89,7 @@ Result Backend::process(const Frame &f, const std::string &target, const std::st
             return {Status::invalidFrame, "Invalid camera intrinsics."};
     if (!impl)
         return {};
-    if (!f.trackingNormal && !f.allowImageOnly)
+    if (!f.trackingNormal)
         return {Status::unavailable, "Tracking unavailable. Guidance paused."};
     if (f.intrinsics[0] <= 0 || f.intrinsics[4] <= 0 || !f.bgra.data ||
         f.bgra.width != f.y.height || f.bgra.height != f.y.width ||

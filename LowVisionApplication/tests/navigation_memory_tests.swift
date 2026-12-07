@@ -132,6 +132,15 @@ import Foundation
         proximity.reset()
         assert(proximity.warning(from: p(1.7, 5), memory: barrier, now: 4) == nil) // Beyond wall segment.
         print("Room sweep and wall proximity: stationary coverage, dwell, crossing resets, approach, retreat and close-range warnings passed.")
+        // Restored policy: alignment cannot indefinitely disable collision detection.
+        var recovery = RelocalizationRecovery()
+        recovery.begin(restoring: true, now: 0)
+        assert(!recovery.takeTimeout(now: 11.9))
+        assert(recovery.takeTimeout(now: 12))
+        assert(!recovery.takeTimeout(now: 30))
+        recovery.begin(restoring: true, now: 40)
+        recovery.update(normal: true, relocalizing: false, now: 45)
+        assert(!recovery.takeTimeout(now: 60))
         print("World navigation: direct paths, wall blocking, automatic stable doors, crossing/return, blocked detours, frequency persistence and personal clearing passed.")
     }
 }

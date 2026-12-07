@@ -132,18 +132,24 @@ enum Phrase {
 
     /// Native "Caution: chair center, nearby. Pause and..." becomes "Caution, chair ahead."
     static func hazard(native message: String) -> String {
-        if message.hasPrefix("Caution: wall or mapped surface") { return "Caution, wall very close. Pause." }
+        if message.hasPrefix("Caution: wall or mapped surface") { return "Wall nearby. Stop." }
         let pattern = #"^Caution: (.+) (left|center|right),"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: message, range: NSRange(message.startIndex..., in: message)),
               let name = Range(match.range(at: 1), in: message),
-              let side = Range(match.range(at: 2), in: message) else { return "Caution, obstacle ahead." }
+              let side = Range(match.range(at: 2), in: message) else { return "Obstacle ahead. Stop." }
         let direction = message[side] == "center" ? "ahead" : String(message[side])
-        return "Caution, \(message[name]) \(direction)."
+        return "\(ObjectNames.displayName(String(message[name]))) \(direction). Stop."
     }
 
     /// Short spoken form of other native messages (enrollment and errors).
     static func spoken(native message: String) -> String {
+        if message.hasPrefix("Caution:") { return hazard(native: message) }
+        if message.hasPrefix("Ready to enroll") { return "Save a view to enroll." }
+        if message.hasPrefix("Waiting to detect") || message.hasPrefix("Waiting for one") { return "Show one item. Hold steady." }
+        if message.hasPrefix("More than one") { return "Show only your item." }
+        if message.hasPrefix("No view saved") || message.hasPrefix("No view was saved") { return "No view saved. Try again." }
+        if message.hasPrefix("Map alignment was skipped") || message.hasPrefix("Restarting live tracking") { return "Restarting tracking." }
         if message.hasPrefix("Saved a view of ") { return "View saved." }
         if message.hasPrefix("Saved a lookalike") { return "Lookalike saved." }
         if message.hasPrefix("Show exactly one object") { return "Show only one of that object." }
@@ -166,7 +172,7 @@ enum SpeechPriority: Int, Comparable {
 /// Decides whether a phrase may start now.
 struct SpeechGate {
     /// Silence required after our last utterance before routine speech starts.
-    var routineGap = 1.2
+    var routineGap = 0.35
     /// The same routine phrase (by key) is not repeated sooner than this.
     var repeatAfter = 10.0
     private var lastKey = ""

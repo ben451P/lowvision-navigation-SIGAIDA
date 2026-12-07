@@ -475,7 +475,7 @@ The unsigned Release iphoneos build passed. Live image capture/framing still req
 iPad test; no installation or changes to existing iPad enrollments were performed here.
 
 
-### Personal recall versus generic room search (previous wall-coverage policy)
+### Personal recall versus generic room search (current)
 
 Only enrolled personal-item names identify remembered objects. The native mobile
 pipeline writes and reads object-location records only for personal searches. Generic
@@ -512,160 +512,37 @@ checks cover category storage exclusion, personal recall, camera-facing dwell, i
 boundaries, complete-room exits and crossing resets; the detector model is unchanged.
 
 
-### Continuous alignment, camera sweeps and wall warnings (current)
+## Accessible UI on the restored collision baseline (current)
 
-Saved-map restoration no longer times out after 12 seconds. The selected ARWorldMap
-stays attached to the active ARSession so ARKit can continue relocalizing as familiar
-views appear. The detector and personal encoder keep processing current camera images
-while tracking is limited. This is concurrent live recognition and ARKit restoration
-in the same session, not a second camera session or an OS background task. It attempts
-the selected environment map, not every stored map simultaneously.
+The user restored the working tree to `89f0e45` after reporting less reliable collision
+warnings. That restored version is the baseline for the motion/depth hazard rules and
+tracking recovery. The accessible screens, Describe mode, VoiceOver actions, Siri,
+settings, enrollment status and expanded camera preview are connected to that baseline.
+Model files, personal matching and detector confidence thresholds are unchanged.
 
-During limited tracking, image-only results can identify the target and its left/center/
-right position in the camera view. They cannot read/write object locations, report
-world-space distances, emit door coordinates, or guide toward remembered positions.
-Spatial guidance resumes automatically on normal tracking, only for a missing target;
-a live match continues to take priority. Results spanning a tracking-state change are
-discarded. The user can explicitly abandon restoration and start a fresh map. Camera
-unavailability, interruptions, and session failure still pause or stop the search.
-Apple's restoration state contract:
-https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality
+The later continuous image-only alignment path could remain in limited tracking
+indefinitely and explicitly skipped hazard inference there. This is a confirmed code
+path, not a claim that it explains every observed hardware miss. The restored policy
+withholds spatial guidance during unreliable tracking and resets to a fresh map after
+12 seconds of failed restoration. Saved object locations remain stored but cannot guide
+until aligned. Continuous background restoration has deliberately been replaced by
+that recovery behavior to match the user's restored working version.
 
-Generic search no longer asks anyone to approach walls. A RoomSweep accumulates
-camera-facing time in eight horizontal heading sectors: at least one second in each
-and twelve seconds overall. Looking down, quick spins, gaps longer than one second,
-and paused tracking/inference do not contribute dwell. Once that broad sweep completes,
-the app can suggest a stable reachable doorway; incomplete wall enclosure alone no
-longer prevents trying a measured exit. Door crossing or a new search resets coverage.
-The app describes this as a camera sweep, never proof the entire room is empty.
+Native in-path collision alerts now take priority over mapped-wall warnings. An accepted
+hazard stops the target proximity beacon before its warning cue. Wall alerts are delivered
+through the same result/priority path, rather than competing with collision results from
+a separate per-frame announcement. Tracking loss stops stale guidance and cues. Generic
+search retains stationary camera-sweep coverage: it does not ask users to approach walls.
 
-Aligned mapped surfaces produce priority wall-proximity warnings when approached
-within 0.9 m at more than 0.1 m/s, or when already within 0.45 m even while stationary.
-Retreating suppresses warnings. Distances are to finite wall segments, with a short
-motion baseline to reduce frame-to-frame jitter. Tracking loss clears the baseline
-and suppresses geometry warnings until alignment/tracking recovers. The warnings use
-the existing speech/cue cooldown and override ordinary search/navigation messages.
-They are based on device position and mapped surfaces; missing geometry or holding
-the device away from the body limits their coverage. No doorway is assumed open.
+Live spoken phrases are short: "Chair ahead. Stop.", "Wall nearby. Stop.", "Keys left,
+2 meters.", "Look around slowly. Stay where you are." Find's main card uses the concise
+spoken direction. Enrollment prompts have explicit brief forms. Automatic scene narration
+speaks one object per phrase; an explicit Describe now request can still summarize several.
+Routine phrases never interrupt, but require only 0.35 seconds of silence instead of 1.2.
+Hazards can interrupt immediately; repeated identical hazards retain their cooldown.
 
-Validation: the native tests exercise image-only recognition (including a real personal
-encoder match) without spatial reads/writes, and restoration to aligned recall. Swift
-tests exercise stationary camera-sweep coverage, insufficient scans, tracking pauses,
-door transitions, wall approach/retreat and extreme proximity. Device-specific ARKit
-relocalization, geometry quality and actual user movement still need iPad testing.
-
-## Imported UI branch notes (historical, before integration)
-
-### Accessibility, Siri and speech (branch `accessibility/blind-friendly`, December 7)
-
-Swift UI layer only. The detector, personal recognition, hazard rules, spatial memory and
-navigation logic are unchanged, and no native (C++/Objective-C++) file was edited.
-
-- **Main screen:** guidance, the object to find and one large Start/Stop button come first,
-  so VoiceOver reaches them in three swipes. Contextual actions (repeat, try next area,
-  save a view, skip alignment) appear below only when they apply. Personal items, places
-  and memory, speech settings, Siri help and testing/diagnostics moved one level down.
-  Text uses Dynamic Type styles; the Start/Stop fills keep white text above 7:1 contrast.
-- **VoiceOver:** Magic Tap (two-finger double-tap) starts or stops finding; rows read as
-  one element with a selected state; headings, labels and hints were added. Choosing an
-  object is a searchable list (personal items first) instead of a picker.
-- **Siri and Shortcuts (App Intents, `SiriIntents.swift`):** "Find \<object\> with Blind
-  Navigator", "Start", "Stop", "What does Blind Navigator see?". Objects are the bundled
-  manifest's categories plus enrolled personal names, cached in UserDefaults so Siri never
-  loads the models. Requests wait until the models are ready and the app is active. No Siri
-  entitlement is used, so free provisioning works; the actions are also available to the
-  Action button and Shortcuts.
-- **Speech:** speaking speed (five steps), meters or feet (locale default; whole feet,
-  wording only), Test voice, and a voice-prompt audio session that lowers other audio while
-  guidance plays and restores it afterwards. Enrollment results are always spoken.
-- **Proximity cues:** while the target is in view, a short tone and/or vibration repeats
-  faster as distance shrinks (0.15–1.2 s; constant 0.8 s without depth). The tone is panned
-  using the same left/ahead/right thirds as the spoken guidance and is higher when ahead.
-  A hazard silences it for 2 s. Off restores one cue per announcement.
-- **Session behavior:** the screen no longer auto-locks while finding. Only moving to the
-  background stops the camera; Siri, Control Center and notifications (inactive) no longer
-  end a search. Settings and the last chosen object persist across launches.
-
-Validation: Debug iphoneos build with the App Intents metadata (4 intents, 4 App Shortcuts,
-1 entity) and zero warnings; Swift feedback/units/proximity, navigation-memory and new
-object-name tests pass. The app launched on an iPhone 15 Pro Max and the main screen was
-inspected by screenshot. Not yet tested on hardware: Siri phrase recognition, VoiceOver
-reading order, proximity tone panning and timing, audio ducking, and Action button setup.
-
-### Describe mode, shorter speech and automatic memory (December 7, later)
-
-This change edits native code, unlike the accessibility pass above.
-
-- **Why a target was needed:** it never was for detection. The detector already scores
-  all loaded categories in every frame; `MobilePipeline` returned only the selected target
-  (plus hazards) and stored only that target's location. Personal items still need a
-  selection, because recognition compares crops against one item's saved views.
-- **Native:** `Result.scene` lists every detection at the existing 0.25 threshold with the
-  same left/ahead/right thirds and depth sampling as target guidance, nearest measured
-  first. An empty target with no personal item is now a valid "describe" request: hazards
-  keep priority, no target guidance is produced. Each object type with trustworthy depth
-  and confidence of at least 0.4 is stored automatically as `category:<name>` (latest
-  position per map, at most one write per type every 2 s). People and cars are never stored.
-  The frame-contract test's empty-target expectation changed from invalid to valid.
-- **Describe mode (default):** the app says what is in view without choosing anything.
-  An object type is spoken once it appears in two results, then again only if it changes
-  side or distance band (under 1.5 m, 1.5–3 m, farther) and 8 s have passed; up to two
-  types per phrase, straight ahead first. "Describe now" reads everything in view.
-  "Announce new objects" can be turned off to hear only hazards and on-request summaries.
-  Find mode keeps the existing target, route and proximity behavior.
-- **Speech:** one gate for all speech (`Narration.swift`). Routine phrases never interrupt
-  and need 1.2 s of silence after the previous one, or they are dropped rather than queued.
-  Only hazards and things the user asked for interrupt. Tracking problems and pauses are
-  spoken only if they last 2 s, and not again for 15 s; they no longer cut speech off
-  mid-sentence. Phrases are short ("Chair ahead, 2 meters.", "Caution, chair ahead.");
-  the screen keeps the detailed text.
-- **Siri:** "Describe my surroundings / What's in front of me with Blind Navigator".
-  Pending Siri requests also retry when UIKit reports the app active.
-
-Validation: native pipeline tests (new: scene order, directions, distances, automatic
-memory rules and throttling, no-depth behavior, hazard priority while describing, clearing)
-pass, also under AddressSanitizer/UBSan, compiled on the Mac with SQLite only. The
-backend/model CTests need host OpenCV and ONNX Runtime and were not run here. Swift
-speech/narration, navigation and name tests pass; the Debug iPhone build has no warnings
-in changed files. On the iPhone 15 Pro Max, Describe mode started from the
-`--start-describing` launch argument; live detections and speech were not yet observed.
-
-
-## Accessible UI integration on `codex/ipad-on-device` (current)
-
-Merged `origin/new-UI` (ee5a4cd) into the on-device branch. The accessible main screen,
-Describe/Find modes, searchable personal-first object picker, Magic Tap, settings,
-short speech, directional proximity cues, and Siri/App Shortcuts are retained. The
-current recognition model artifacts and matching rules are unchanged.
-
-Integration corrections preserve the newer functionality:
-
-- Describe returns live scene detections but does not save category locations. Only
-  recognized personal items write object history; generic search still uses camera-sweep
-  coverage and measured doorways. The old search-radius control was removed from Places.
-- Find and Describe both continue image-only recognition during persistent ARWorldMap
-  relocalization. They expose no unaligned distances/world coordinates, and do not restore
-  the old 12-second timeout. Known personal locations guide only after normal tracking.
-- Enrollment requests remain pending until saved, failed or timed out; the screen shows
-  saved-view counts and persistent capture status. Capture buttons disable while pending,
-  and lookalike capture requires a positive view. A new-item selection explicitly switches
-  to Find mode before the user returns to the main screen.
-- The expanded camera preview keeps its image aspect ratio. New generic-room controls
-  replace personal-location controls for generic targets. Camera sweeps require no approach
-  to walls. Wall warnings retain priority in both modes, including Repeat and Siri status.
-- The existing signing team and bundle identifier remain set in the Xcode project.
-
-Evaluation: the design provides larger targets and clearer task grouping than the former
-long Form. Dynamic Type, selected traits, combined row labels and VoiceOver Magic Tap
-are present in code. Read-only map restoration and native model behavior were reviewed
-alongside the UI; the imported category-memory and timeout descriptions above are history,
-not the merged behavior. Screenshot review covers the iPad main screen at standard and
-maximum accessibility text sizes; menu icon widths now scale with the text to avoid
-overlapping their labels. This does not establish actual VoiceOver usability;
-physical iPad testing of reading order, Siri phrases, audio, and camera/depth remains needed.
-
-Validation: all seven CTests (including real models), Swift speech/narration, object-name
-and navigation-memory suites pass. Release iphoneos and arm64 Debug simulator builds
-succeed. The simulator launches with 23 object types and its bundled real detector/encoder
-self-test reports a person detected and the personal encoder verified. No physical iPad
-installation or remote push is part of this merge.
+Validation: native tests cover approach, retreat, rotation, stale/missing depth, Describe
+hazard priority and recovery into a fresh session. Swift tests cover the restoration timeout,
+speech priority/short phrases, wall geometry, camera sweep and object names. All seven
+CTest checks and Swift suites pass; Release iphoneos compilation succeeds. Physical
+camera/depth testing is still needed before claiming that the user's observed miss is fixed.
