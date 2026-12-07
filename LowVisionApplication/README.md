@@ -37,7 +37,9 @@ visual identity or persistent category memory. Personal objects retain their exi
 persistent location memory. New searches and coordinate resets clear temporary locks.
 Door targets use the measured doorway projection rather than depth through the opening.
 
-Wall and object collision warnings interrupt navigation with a rough triple buzz.
+Wall and object collision warnings play a rough triple buzz alongside target beeps.
+Target bearing and proximity keep updating during warnings, including for personal
+objects on tables. Warning text and Repeat retain priority.
 Only a stable projected doorway's interior suppresses its associated wall warning;
 a 15 cm jamb margin, adjacent walls, and detected object hazards remain active. A
 projected doorway does not confirm that a door is open. Arrival means near the

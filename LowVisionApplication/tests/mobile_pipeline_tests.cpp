@@ -81,6 +81,18 @@ int main(int argc, char **argv) {
     f.cameraToWorld[14] -= .3f;
     result = process(hazard);
     assert(result.status == Status::hazard); // Walking toward measured obstacle.
+    assert(!result.targetDirection.empty() && result.distanceMeters > 0);
+    assert(result.targetWorld.empty()); // Generic targets still do not become personal memory.
+    auto tableScene = target;
+    tableScene.push_back({"table", .9, 160, 200, 340, 600});
+    f.cameraToWorld[14] -= .3f;
+    result = process(tableScene, 0, "my person");
+    assert(result.status == Status::hazard && !result.targetDirection.empty());
+    assert(result.targetWorld.size() == 3 && result.distanceMeters > 0);
+    f.cameraToWorld[14] -= .3f;
+    result = process(tableScene, -1, "my person");
+    assert(result.status == Status::hazard && result.targetDirection.empty());
+    assert(result.targetWorld.empty() && result.distanceMeters < 0); // No false personal match.
     pipeline.resetMotion();
     f.cameraToWorld[14] -= .3f;
     result = process(hazard);

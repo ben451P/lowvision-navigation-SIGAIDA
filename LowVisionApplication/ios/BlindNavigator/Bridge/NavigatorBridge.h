@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface NavigatorResult : NSObject
 @property(nonatomic, copy) NSString *status;
+@property(nonatomic, copy) NSString *targetDirection;
 @property(nonatomic, copy) NSString *message;
 @property(nonatomic) double distanceMeters;
 @property(nonatomic) double doorWidth;

@@ -150,7 +150,6 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     private var proximity: ProximityCue?
     private var proximityUpdated = -Double.infinity
     private var lastPulse = -Double.infinity
-    private var proximityHoldUntil = -Double.infinity
     private var proximityTimer: Timer?
     private static let beaconFormat = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
 
@@ -213,17 +212,14 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
         return true
     }
 
-    /// A hazard warning: interrupts speech, pauses proximity beeps and plays three quick cues.
+    /// A hazard warning: interrupts speech and plays three quick cues alongside target beeps.
     func hazard(_ phrase: String, speak: Bool = true) {
         let now = ProcessInfo.processInfo.systemUptime
         let accepted = speak ? say(phrase, priority: .hazard) : gate.allow(
             key: phrase, priority: .hazard, speaking: speech.isSpeaking, silentFor: 0, now: now)
-        proximityHoldUntil = now + 2
         if accepted {
             if !speak { speech.stopSpeaking(at: .immediate) }
-            // An active target beacon must not mask the collision warning.
-            stopProximity()
-            proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
+            // Separate players mix the warning buzz with the live target beacon.
             playCue(hazard: true, distance: nil)
         }
     }
@@ -276,7 +272,7 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
             stopProximity()
             return
         }
-        guard now >= proximityHoldUntil, now - lastPulse >= cue.interval else { return }
+        guard now - lastPulse >= cue.interval else { return }
         lastPulse = now
         pulse(cue)
     }
@@ -336,7 +332,6 @@ final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
         proximityTimer = nil
         proximity = nil
         lastPulse = -.infinity
-        proximityHoldUntil = -.infinity
         stopBeaconAudio()
     }
 

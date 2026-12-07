@@ -1233,6 +1233,11 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 } else { self.doorStatus = "Learning available doors in the background." }
                 if result.status != "searching" || describing { self.roomSearch.pause() }
                 if let warning = self.wallWarning, latestSpatialReady, result.status != "hazard" {
+                    if !describing {
+                        let range = result.distanceMeters.isFinite && result.distanceMeters >= 0 ? result.distanceMeters : nil
+                        self.handleFindResult(result, frame: latest, distance: range,
+                                              personal: personal, target: selectedTarget)
+                    }
                     self.message = warning
                     self.spokenGuidance = "Wall nearby. Stop."
                     self.feedback.hazard(self.spokenGuidance, speak: self.mode == .describe)
@@ -1259,6 +1264,10 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                     self.speakDueStatus()
                     return
                 case "hazard":
+                    if !describing {
+                        self.handleFindResult(result, frame: latest, distance: distance,
+                                              personal: personal, target: selectedTarget)
+                    }
                     self.statusAnnouncer.update(nil, now: now)
                     self.message = result.message
                     self.spokenGuidance = Phrase.hazard(native: result.message)
@@ -1298,7 +1307,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
 
     private func handleFindResult(_ result: NavigatorResult, frame: ARFrame, distance: Double?,
                                   personal: String, target selectedTarget: String) {
-        guard result.status == "found" || result.status == "searching" else {
+        guard result.status == "found" || result.status == "searching" || result.status == "hazard" else {
             feedback.stopCues()
             message = result.message
             spokenGuidance = Phrase.spoken(native: result.message)
@@ -1312,7 +1321,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
         var candidates: [MapPoint] = []
         if !personal.isEmpty {
-            if result.status == "found", let seen = mapPoint(result.targetWorld) {
+            if !result.targetDirection.isEmpty, let seen = mapPoint(result.targetWorld) {
                 candidates = [seen]
                 targetLock.reset() // A recognized personal identity may have moved.
                 world.observe(item: "personal:" + personal, point: seen, now: Date().timeIntervalSince1970)
@@ -1337,9 +1346,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             case .blocked: cue = ProximityCue(direction: .ahead, distance: nil, pattern: .blocked)
             }
             message = "Following the selected object's last measured position."
-        } else if result.status == "found" {
+        } else if !result.targetDirection.isEmpty {
             // Without measured depth, give camera-relative cues but invent no remembered point.
-            cue = ProximityCue.parse(result.message, distance: distance) ?? ProximityCue(direction: .ahead, distance: nil)
+            cue = ProximityCue(direction: CueDirection(word: result.targetDirection) ?? .ahead, distance: distance)
             message = result.message
         } else {
             let guidance = routeGuidance(frame, nativeTarget: result.targetWorld)

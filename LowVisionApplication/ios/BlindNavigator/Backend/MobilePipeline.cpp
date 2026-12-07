@@ -252,7 +252,7 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
     auto result = processImpl(f, objects, classes, query, selected, personal);
     if (result.status == Status::unavailable || result.status == Status::invalidFrame)
         return result;
-    if (result.status == Status::found && !personal.empty()) {
+    if (result.status == Status::found || result.status == Status::hazard) {
         int best = -1;
         for (size_t i = 0; i < objects.size(); ++i)
             if (canonical(objects[i].category) == canonical(query) && objects[i].confidence >= .25 &&
@@ -260,6 +260,7 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
                 (best < 0 || objects[i].confidence > objects[best].confidence)) best = int(i);
         if (best >= 0) {
             const auto &d = objects[best];
+            result.targetDirection = direction(d, f.y.height);
             double z = depthAt(f, d);
             if (z > 0) {
                 double k[9], m[16], point[3];
@@ -267,7 +268,8 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
                 std::copy(f.cameraToWorld.begin(), f.cameraToWorld.end(), m);
                 checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - (d.x1 + d.x2) / 2,
                                         z, k, m, point));
-                result.targetWorld.assign(point, point + 3);
+                result.distanceMeters = std::hypot(std::hypot(point[0] - m[12], point[1] - m[13]), point[2] - m[14]);
+                if (!personal.empty()) result.targetWorld.assign(point, point + 3);
             }
         }
     }

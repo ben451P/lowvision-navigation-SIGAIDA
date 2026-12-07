@@ -14,7 +14,7 @@
 
 @implementation NavigatorResult
 - (instancetype)init {
-    if ((self = [super init])) { _doorWorld = @[]; _targetWorld = @[]; _scene = @[]; }
+    if ((self = [super init])) { _targetDirection = @""; _doorWorld = @[]; _targetWorld = @[]; _scene = @[]; }
     return self;
 }
 @end
@@ -81,6 +81,7 @@ NavigatorResult *convert(const navigator::Result &result) {
     }
     output.message =
         [NSString stringWithUTF8String:result.message.c_str()] ?: @"No guidance available.";
+    output.targetDirection = [NSString stringWithUTF8String:result.targetDirection.c_str()] ?: @"";
     output.distanceMeters = result.distanceMeters;
     NSMutableArray *door = [NSMutableArray new];
     for (double coordinate : result.doorWorld) [door addObject:@(coordinate)];

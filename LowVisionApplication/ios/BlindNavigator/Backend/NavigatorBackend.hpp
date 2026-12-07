@@ -43,6 +43,7 @@ struct Result {
     std::vector<double> doorWorld; // Closest measured door candidate, not proof of an opening.
     // Everything at or above the guidance confidence threshold, nearest measured first.
     std::vector<SceneObject> scene;
+    std::string targetDirection; // Visible selected target, even when status is hazard.
 };
 struct SavedItem { std::string name, category; int views, negatives; };
 struct SavedLocation { std::string room, identity, category, personal; double x, y, z, seen; };
