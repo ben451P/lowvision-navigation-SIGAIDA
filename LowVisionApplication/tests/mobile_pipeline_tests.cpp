@@ -62,7 +62,9 @@ int main(int argc, char **argv) {
         }
     result = process(target);
     result = process({});
-    assert(result.message.find("was seen 1 seconds ago") != std::string::npos);
+    assert(result.status == Status::searching && result.targetWorld.empty());
+    assert(result.message.find("was seen") == std::string::npos);
+    assert(pipeline.locations().empty());
     result = process(target, -1, "my person");
     assert(result.status == Status::searching);
     result = process(target, 0, "my person");
@@ -133,7 +135,7 @@ int main(int argc, char **argv) {
     auto doors = target;
     doors.push_back({"door", .8, 180, 200, 300, 440});
     result = pipeline.process(f, doors, classes, "person");
-    assert(result.doorWorld.size() == 3 && result.targetWorld.size() == 3);
+    assert(result.doorWorld.size() == 3 && result.targetWorld.empty());
     assert(result.doorWidth > .5 && result.doorWidth < 2.5);
     f.timestamp += 1;
     f.confidence = {};
@@ -205,9 +207,12 @@ int main(int argc, char **argv) {
         f.trackingNormal = true;
         ++f.timestamp;
         reopened.process(f, target, classes, "person");
-        assert(reopened.locations().size() == 3);
+        assert(reopened.locations().size() == 2); // Generic sightings never create a row.
+        ++f.timestamp;
+        result = reopened.process(f, {}, classes, "person");
+        assert(result.targetWorld.empty() && result.message.find("was seen") == std::string::npos);
         reopened.clear(true);
-        assert(reopened.locations().size() == 1 && reopened.locations()[0].personal.empty());
+        assert(reopened.locations().empty());
         reopened.clear(false);
         assert(reopened.locations().empty());
     }

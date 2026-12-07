@@ -74,7 +74,8 @@ MobilePipeline::MobilePipeline(const std::string &text, const std::string &path)
 std::vector<SavedLocation> MobilePipeline::locations() const {
     std::vector<SavedLocation> out;
     for (const auto &p : spatial_locations(store))
-        out.push_back({p.room, p.identity, p.category, p.personal, p.x, p.y, p.z, p.seen});
+        if (!p.personal.empty())
+            out.push_back({p.room, p.identity, p.category, p.personal, p.x, p.y, p.z, p.seen});
     return out;
 }
 void MobilePipeline::clear(bool personalOnly) {
@@ -164,14 +165,15 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
             checked(
                 spatial_project((d.y1 + d.y2) / 2, f.y.height - (d.x1 + d.x2) / 2, z, k, m, point));
             distance = std::hypot(std::hypot(point[0] - m[12], point[1] - m[13]), point[2] - m[14]);
-            double previous = 0;
-            const int exists = spatial_seen(store, session.c_str(), key.c_str(), &previous);
-            checked(exists);
-            // Bound disk transactions to once per second per target. Live range stays fresh.
-            if (!persistent || !exists || f.wallTime - previous >= 1 || f.wallTime < previous)
-                checked(spatial_remember(store, session.c_str(), key.c_str(), target.c_str(),
-                                         personal.c_str(), point, d.confidence,
-                                         persistent ? f.wallTime : f.timestamp));
+            if (!personal.empty()) {
+                double previous = 0;
+                const int exists = spatial_seen(store, session.c_str(), key.c_str(), &previous);
+                checked(exists);
+                if (!persistent || !exists || f.wallTime - previous >= 1 || f.wallTime < previous)
+                    checked(spatial_remember(store, session.c_str(), key.c_str(), target.c_str(),
+                                             personal.c_str(), point, d.confidence,
+                                             persistent ? f.wallTime : f.timestamp));
+            }
         }
     }
     if (hazard >= 0) {
@@ -192,6 +194,9 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                   : "about " + decimal(distance, 1) + " meters away") +
                     ".",
                 distance};
+    // Categories do not identify individual objects. Never read a category location.
+    if (personal.empty())
+        return {Status::searching, "Searching the current room for " + label + "."};
     if (persistent) {
         const auto saved = locations();
         // Prefer a usable location in the aligned coordinate space. A newer unaligned
@@ -245,7 +250,7 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
     auto result = processImpl(f, objects, classes, query, selected, personal);
     if (result.status == Status::unavailable || result.status == Status::invalidFrame)
         return result;
-    if (result.status == Status::found) {
+    if (result.status == Status::found && !personal.empty()) {
         int best = -1;
         for (size_t i = 0; i < objects.size(); ++i)
             if (canonical(objects[i].category) == canonical(query) && objects[i].confidence >= .25 &&

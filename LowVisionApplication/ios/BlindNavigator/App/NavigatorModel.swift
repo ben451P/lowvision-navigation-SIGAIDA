@@ -35,10 +35,12 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     @Published var clearingCache = false
     private var worldNavigator = WorldNavigator()
     private var nearbySearch = NearbySearch()
+    private var roomSearch = GenericRoomSearch()
+    @Published var roomSearchStatus = "Room coverage has not started."
+    var isPersonalSearch: Bool { !personalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var recovery = RelocalizationRecovery()
     private var freshAfterRecovery = false
     @Published var waitingForRelocalization = false
-    @Published var nearbyRange = 5.0 { didSet { nearbySearch.reset(); worldNavigator.reset() } }
     private var motionWasNormal = false
     private var lastWorldWrite = Date.distantPast
     private var lastGeometryUpdate = Date.distantPast
@@ -216,6 +218,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         return personal.isEmpty ? "category:" + canonicalCategory(target) : "personal:" + personal
     }
     var targetMapToRestore: SavedRoom? {
+        guard isPersonalSearch else { return nil }
         guard world.predicted(item: targetIdentity) == nil,
               !savedLocations.contains(where: { $0.identity == targetIdentity && $0.room == sessionID }) else { return nil }
         return savedLocations.filter { $0.identity == targetIdentity }.compactMap { location in
@@ -229,6 +232,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         start()
     }
     private func routeGuidance(_ frame: ARFrame, nativeTarget: [NSNumber]) -> String? {
+        guard isPersonalSearch else { return genericRoomGuidance(frame) }
         let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
         let identity = personal.isEmpty ? "category:" + canonicalCategory(target) : "personal:" + personal
         let aligned = nativeTarget.count == 3 ? MapPoint(x: nativeTarget[0].doubleValue,
@@ -241,14 +245,14 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         // A known blocked spot with no usable doorway is skipped, not a request to map walls.
         for _ in 0..<(world.observations.count + 2) {
             let choice = nearbySearch.next(item: identity, from: here, observations: world.observations,
-                fallback: fallback, range: nearbyRange, now: ProcessInfo.processInfo.systemUptime)
+                fallback: fallback, range: .infinity, now: ProcessInfo.processInfo.systemUptime)
             switch choice {
             case .noMemory:
                 return freshAfterRecovery ? "Searching nearby with the camera. Saved locations are kept, but their coordinates are not aligned yet." : "Searching nearby with the camera. No remembered area is available here yet."
             case .notNearby:
-                return "It is probably not nearby. None of its remembered areas are within \(Int(nearbyRange)) meters. Continuing live search."
+                return "It is probably not nearby. No saved location is usable on this level. Continuing live search."
             case .exhausted:
-                return "It is probably not nearby. The remembered areas within \(Int(nearbyRange)) meters have been tried or are blocked. Continuing live search."
+                return "It is probably not nearby. Its remembered areas have been tried or are blocked. Continuing live search."
             case .area(let target, let next):
                 destination = target
                 alternative = next
@@ -284,6 +288,45 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         }
         return introduction + "\(prefix) \(bearing(to: waypoint)), about \(String(format: "%.1f", here.distance(waypoint))) meters." + suffix
     }
+    private func genericRoomGuidance(_ frame: ARFrame) -> String {
+        let pose = frame.camera.transform
+        let here = point(frame)
+        let decision = roomSearch.next(item: canonicalCategory(target), from: here,
+            forwardX: -Double(pose.columns.2.x), forwardZ: -Double(pose.columns.2.z),
+            memory: world, now: ProcessInfo.processInfo.systemUptime)
+        func direction(_ goal: MapPoint) -> String {
+            let dx = goal.x - here.x, dz = goal.z - here.z
+            let right = dx * Double(pose.columns.1.x) + dz * Double(pose.columns.1.z)
+            let forward = -(dx * Double(pose.columns.2.x) + dz * Double(pose.columns.2.z))
+            let bearing = forward < 0 ? "behind you" : abs(right) < 0.3 * max(forward, 0.1) ? "ahead" : right < 0 ? "to your left" : "to your right"
+            return "\(bearing), about \(String(format: "%.1f", here.distance(goal))) meters"
+        }
+        switch decision {
+        case .survey(let checked, let observed, _):
+            roomSearchStatus = "\(checked)/\(observed) observed walls checked; room boundary incomplete."
+            return "Searching for \(target). Look around the room to reveal the remaining walls."
+        case .approachWall(let goal, let checked, let observed):
+            roomSearchStatus = "\(checked)/\(observed) observed walls checked."
+            return "Searching for \(target). Wall viewing position \(direction(goal)). Stop about two feet from the wall and face it."
+        case .faceWall(let goal, let checked, let observed):
+            roomSearchStatus = "\(checked)/\(observed) observed walls checked."
+            return "At the wall viewing position. Face the wall \(direction(goal)) and hold the camera steady briefly."
+        case .findDoor:
+            roomSearchStatus = "Observed room boundary checked. Looking for a usable exit."
+            return "No \(target) found after checking the observed walls. Look for a door to try another room."
+        case .doorway(let goal, let crossing):
+            roomSearchStatus = "Observed room boundary checked; trying an exit."
+            return crossing ? "If the opening is clear, continue through the doorway \(direction(goal)) to search another room." : "No \(target) found here. Doorway \(direction(goal)); check that it is open."
+        case .enteredRoom:
+            roomSearchStatus = "Entered another area; room coverage reset."
+            return "Continuing the search for \(target) in the next area."
+        }
+    }
+    func restartRoomSearch() {
+        roomSearch.reset()
+        roomSearchStatus = "Restarting coverage of the current room."
+    }
+
     func tryNextArea() {
         nearbySearch.skipCurrent()
         worldNavigator.reset()
@@ -291,6 +334,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
     func retryNearbyAreas() {
         nearbySearch.reset()
+        roomSearch.reset()
         worldNavigator.reset()
         message = "Checking remembered nearby areas again."
     }
@@ -310,6 +354,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         roomName = "Current surroundings"
         world = WorldMemory()
         nearbySearch.reset()
+        roomSearch.reset()
         worldNavigator.reset()
         motionWasNormal = false
         if enrollNextFrame != 0 { enrollmentMessage = "Capture interrupted by tracking restart. Tap Save enrollment view again." }
@@ -428,7 +473,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 }
                 DispatchQueue.main.async {
                     self.savedItems = items
-                    self.savedLocations = locations
+                    self.savedLocations = locations.filter { !$0.personal.isEmpty }
                     self.refreshingSavedState = false
                 }
             } catch {
@@ -570,12 +615,14 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         do {
             world = FileManager.default.fileExists(atPath: worldURL.path)
                 ? try JSONDecoder().decode(WorldMemory.self, from: Data(contentsOf: worldURL)) : WorldMemory()
+            world.observations.removeAll { !$0.item.hasPrefix("personal:") }
         } catch {
             world = WorldMemory()
             routeStatus = "Spatial memory could not be read: \(error.localizedDescription)"
         }
         worldNavigator.reset()
         nearbySearch.reset()
+        roomSearch.reset()
         freshAfterRecovery = false
         waitingForRelocalization = config.initialWorldMap != nil
         recovery.begin(restoring: waitingForRelocalization, now: ProcessInfo.processInfo.systemUptime)
@@ -712,6 +759,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             if motionWasNormal { worker.async { self.backend.resetMotion() } }
             motionWasNormal = false
             worldNavigator.reset()
+            roomSearch.pause()
             message = waitingForRelocalization
                 ? "Restoring saved coordinates. Live finding will restart automatically if alignment does not finish."
                 : "\(tracking). Waiting for reliable tracking."
@@ -754,7 +802,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                         self.enrollmentMessage = result.message
                     }
                 }
-                guard self.generation == token, self.running else { return }
+                guard self.generation == token, self.running,
+                      self.target == selectedTarget,
+                      self.personalName.trimmingCharacters(in: .whitespacesAndNewlines) == personal else { return }
                 // A normal frame submitted before the tap must not overwrite capture feedback.
                 if enrollment == 0 && self.enrollNextFrame != 0 { return }
                 if enrollment != 0 {
@@ -788,8 +838,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                         width: result.doorWidth, now: Date().timeIntervalSince1970)
                     self.doorStatus = "Door candidate observed. Stable matches near mapped walls are saved automatically."
                 } else { self.doorStatus = "Learning available doors in the background." }
-                if result.status == "found", result.targetWorld.count == 3 {
-                    let identity = personal.isEmpty ? "category:" + self.canonicalCategory(selectedTarget) : "personal:" + personal
+                if result.status != "searching" { self.roomSearch.pause() }
+                if !personal.isEmpty, result.status == "found", result.targetWorld.count == 3 {
+                    let identity = "personal:" + personal
                     self.world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
                         y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
                     if Date().timeIntervalSince(self.lastWorldWrite) > 10 { self.persistWorld() }

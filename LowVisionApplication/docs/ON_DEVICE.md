@@ -406,7 +406,7 @@ newer unaligned sightings alongside usable aligned sightings, and withholding co
 when only an unaligned map has an observation.
 
 
-### Nearby-first search and stalled restoration recovery (current)
+### Nearby-first search and stalled restoration recovery (previous search policy)
 
 Nearby recall defaults to 5 m horizontal range, adjustable from 2–15 m in the app.
 Candidate coordinates are ranked by observation count then recency, but candidates
@@ -473,3 +473,40 @@ checks new-item readiness, blank-frame enrollment remaining pending with no crea
 subsequent successful enrollment, a second saved view, and personalized recognition.
 The unsigned Release iphoneos build passed. Live image capture/framing still requires an
 iPad test; no installation or changes to existing iPad enrollments were performed here.
+
+
+### Personal recall versus generic room search (current)
+
+Only enrolled personal-item names identify remembered objects. The native mobile
+pipeline writes and reads object-location records only for personal searches. Generic
+live detections still provide bearing and measured distance, but never return a recalled
+target coordinate. Legacy category records in SQLite are ignored and hidden; old category
+observations in world-memory files are filtered on load. Walls and doorways remain shared
+environment geometry, not category-object memory.
+
+Personal searches rank aligned saved positions by frequency and recency, head directly
+toward the selected position, and use stable door waypoints when a mapped wall blocks
+that line. After crossing, direct guidance resumes. The previous adjustable 5 m radius
+has been removed; same-level remembered locations can be approached across rooms.
+Unaligned maps still require restoration, and blocked/unusable candidates are skipped.
+The existing ten-second arrival check and manual next-location control remain.
+
+Generic searches instead maintain temporary room coverage. A vertical boundary is checked
+only when the camera is 0.35–0.8 m away (nominal viewing position 0.61 m / two feet),
+faces it within 30 degrees horizontally, and holds that view for one second of recent
+search results. Tracking interruptions or non-search results break that dwell. The UI
+shows checked/observed wall counts and provides a restart-current-room-search button.
+The current boundary uses the nearest mapped wall along 32 horizontal rays from the
+room's search origin, up to 15 m. Exit guidance requires all rays to meet a boundary,
+at least three boundary surfaces, and all those surfaces to be checked. A partial map
+cannot trigger a completed-room claim. Stable reachable doors on that boundary are
+then considered, avoiding the entrance just used. Actual doorway crossing resets
+coverage for the next area, including when the user chooses to leave early.
+
+This is an observed-geometry heuristic, not proof that every physical wall or item was
+seen. Large vertical furniture can resemble walls; gaps or incomplete ARKit planes may
+prevent enclosure. One wall-facing view does not guarantee exhaustive visual coverage.
+Door detections do not establish whether an opening is clear. These behaviors need
+physical iPad testing, especially wall extent updates and room transitions. Automated
+checks cover category storage exclusion, personal recall, camera-facing dwell, incomplete
+boundaries, complete-room exits and crossing resets; the detector model is unchanged.

@@ -81,8 +81,12 @@ struct NavigatorView: View {
                 Section("World-coordinate navigation") {
                     Text(model.doorStatus)
                     Text(model.routeStatus).font(.callout)
-                    Stepper("Nearby range: \(Int(model.nearbyRange)) meters", value: $model.nearbyRange, in: 2...15, step: 1)
-                    Text("Head toward likely nearby object locations. Farther or unavailable areas are skipped. No separate surroundings scan is required; known walls and doors are handled in the background.").font(.caption)
+                    if model.isPersonalSearch {
+                        Text("Personal items: follow their saved positions directly, using known doorways when a wall blocks the path.").font(.caption)
+                    } else {
+                        Text(model.roomSearchStatus)
+                        Text("Category search: check the observed room walls from about two feet away while facing them. Once the mapped boundary is checked, try a door to another room. Category-object positions are not remembered.").font(.caption)
+                    }
                 }
                 Section("Clear saved memory") {
                     Button("Clear personal items", role: .destructive) { clearPersonalConfirmation = true }
@@ -99,7 +103,7 @@ struct NavigatorView: View {
                             }
                         }.disabled(model.running || model.starting || !model.rooms.contains(where: { $0.id == location.room }))
                     }
-                    Text("Newest sightings are listed first: start searching there. Locations are estimates, not proof an item is still there. General categories remember one candidate per map; personal items identify your specific belongings.").font(.caption)
+                    Text("Newest sightings are listed first: start searching there. Locations are estimates, not proof an item is still there. Only personal items have saved object locations; category search uses live detections.").font(.caption)
                 }
                 Section("Find an object") {
                     Picker("Object category", selection: $model.target) {
@@ -133,8 +137,12 @@ struct NavigatorView: View {
                             if model.tracking != "Tracking normal" {
                                 Button("Restart live tracking") { model.recoverLiveFinding() }
                             }
-                            Button("Not here — try next area") { model.tryNextArea() }
-                            Button("Retry nearby areas") { model.retryNearbyAreas() }
+                            if model.isPersonalSearch {
+                                Button("Not here — try another saved location") { model.tryNextArea() }
+                                Button("Retry saved locations") { model.retryNearbyAreas() }
+                            } else {
+                                Button("Restart current room search") { model.restartRoomSearch() }
+                            }
                         }
                     }
                     Button("Repeat guidance") { model.repeatGuidance() }.frame(minHeight: 44)

@@ -83,6 +83,7 @@ struct WorldMemory: Codable {
         if doors.count > 128 { doors.sort { $0.lastSeen > $1.lastSeen }; doors.removeLast() }
     }
     mutating func observe(item: String, point: MapPoint, now: Double) {
+        guard item.hasPrefix("personal:") else { return }
         if let latest = observations.filter({ $0.item == item }).map(\.lastSeen).max(), now - latest < 60 { return }
         if let i = observations.firstIndex(where: { $0.item == item && $0.point.distance(point) < 0.75 && abs($0.point.y - point.y) < 1 }) {
             observations[i].count += 1
@@ -92,7 +93,8 @@ struct WorldMemory: Codable {
         if observations.count > 1024 { observations.sort { $0.lastSeen > $1.lastSeen }; observations.removeLast() }
     }
     func predicted(item: String) -> MapPoint? {
-        observations.filter { $0.item == item }.max {
+        guard item.hasPrefix("personal:") else { return nil }
+        return observations.filter { $0.item == item }.max {
             $0.count == $1.count ? $0.lastSeen < $1.lastSeen : $0.count < $1.count
         }?.point
     }
@@ -215,4 +217,134 @@ struct RelocalizationRecovery {
         return true
     }
     mutating func didRecover() { recovered = true; waitingSince = nil }
+}
+
+enum RoomSearchGuidance: Equatable {
+    case survey(checked: Int, observed: Int, enclosed: Bool)
+    case approachWall(MapPoint, checked: Int, observed: Int)
+    case faceWall(MapPoint, checked: Int, observed: Int)
+    case findDoor
+    case doorway(MapPoint, crossing: Bool)
+    case enteredRoom
+}
+
+// Coverage is per search, never an object-location memory. Only observed boundaries count.
+struct GenericRoomSearch {
+    static let wallDistance = 0.61
+    private var origin: MapPoint?
+    private var item = ""
+    private var checked = Set<String>()
+    private var facingSince: [String: Double] = [:]
+    private var previousSample: Double?
+    private var exitID: String?
+    private var exitSide = 1.0
+    private var entranceID: String?
+    private var previousPosition: MapPoint?
+
+    mutating func reset() { self = GenericRoomSearch() }
+    mutating func pause() { facingSince = [:]; previousSample = nil; previousPosition = nil }
+    private func nearestPoint(_ p: MapPoint, on wall: MappedWall) -> MapPoint {
+        let along = min(max(wall.along(p), 0), wall.length)
+        return wall.a.offset(x: (wall.b.x - wall.a.x) * along / wall.length,
+                             z: (wall.b.z - wall.a.z) * along / wall.length)
+    }
+    private func boundary(from center: MapPoint, memory: WorldMemory) -> ([MappedWall], Bool) {
+        var ids = Set<String>(), enclosed = true
+        // Ray enclosure limits the room to the first visible boundary in each direction.
+        for i in 0..<32 {
+            let angle = Double(i) * 2 * .pi / 32
+            let end = center.offset(x: cos(angle) * 15, z: sin(angle) * 15)
+            let nearest = memory.walls.compactMap { wall -> (String, Double)? in
+                guard wall.length > 0.7, let distance = wall.intersection(from: center, to: end) else { return nil }
+                return (wall.id, distance)
+            }.min { $0.1 < $1.1 }
+            if let nearest { ids.insert(nearest.0) } else { enclosed = false }
+        }
+        return (memory.walls.filter { ids.contains($0.id) }, enclosed && ids.count >= 3)
+    }
+    mutating func next(item key: String, from here: MapPoint, forwardX: Double, forwardZ: Double,
+                       memory: WorldMemory, now: Double) -> RoomSearchGuidance {
+        if item != key { reset(); item = key }
+        if origin == nil { origin = here }
+        if let previousSample, now - previousSample > 1 || now <= previousSample { facingSince = [:] }
+        previousSample = now
+        defer { previousPosition = here }
+        // The user may choose an exit before coverage is complete. Do not keep
+        // directing them toward the previous room's unchecked walls after crossing.
+        if let previous = previousPosition, exitID == nil {
+            for door in memory.doors where door.stable {
+                guard let wall = memory.walls.first(where: { $0.id == door.wallID }),
+                      let t = wall.intersection(from: previous, to: here) else { continue }
+                let hit = previous.offset(x: (here.x - previous.x) * t, z: (here.z - previous.z) * t)
+                guard abs(wall.along(hit) - wall.along(door.point)) <= door.width / 2 else { continue }
+                origin = here; checked = []; facingSince = [:]; entranceID = door.id
+                return .enteredRoom
+            }
+        }
+        if let id = exitID,
+           let door = memory.doors.first(where: { $0.id == id }),
+           let wall = memory.walls.first(where: { $0.id == door.wallID }),
+           wall.side(here) * exitSide < -0.35 {
+            // Start the next room only after actually crossing near the selected door.
+            if abs(wall.along(here) - wall.along(door.point)) < max(door.width / 2, 0.65) {
+                origin = here; checked = []; facingSince = [:]
+                entranceID = id; exitID = nil
+                return .enteredRoom
+            }
+            // Crossing elsewhere invalidates the old room; do not claim a doorway traversal.
+            origin = here; checked = []; facingSince = [:]; exitID = nil
+        }
+        let (walls, enclosed) = boundary(from: origin!, memory: memory)
+        let boundaryIDs = Set(walls.map(\.id))
+        checked.formIntersection(boundaryIDs)
+        facingSince = facingSince.filter { boundaryIDs.contains($0.key) }
+        let norm = hypot(forwardX, forwardZ)
+        for wall in walls where !checked.contains(wall.id) {
+            let foot = nearestPoint(here, on: wall)
+            let distance = here.distance(foot)
+            let facing = norm > 0.35 && distance > 0.05 &&
+                ((foot.x - here.x) * forwardX + (foot.z - here.z) * forwardZ) / (distance * norm) >= cos(.pi / 6)
+            // About two feet, not contact with the wall; hold view for one second.
+            if distance >= 0.35 && distance <= 0.8 && facing {
+                if facingSince[wall.id] == nil { facingSince[wall.id] = now }
+                if now - facingSince[wall.id]! >= 1 { checked.insert(wall.id) }
+            } else { facingSince[wall.id] = nil }
+        }
+        if let wall = walls.filter({ !checked.contains($0.id) }).min(by: {
+            here.distance(nearestPoint(here, on: $0)) < here.distance(nearestPoint(here, on: $1))
+        }) {
+            exitID = nil
+            let foot = nearestPoint(here, on: wall)
+            let side = wall.side(origin!) >= 0 ? 1.0 : -1.0
+            let goal = foot.offset(x: side * wall.normal.x * Self.wallDistance,
+                                   z: side * wall.normal.z * Self.wallDistance)
+            if here.distance(foot) >= 0.35 && here.distance(foot) <= 0.8 {
+                return .faceWall(foot, checked: checked.count, observed: walls.count)
+            }
+            if memory.blockingWall(from: here, to: goal) == nil {
+                return .approachWall(goal, checked: checked.count, observed: walls.count)
+            }
+            return .survey(checked: checked.count, observed: walls.count, enclosed: enclosed)
+        }
+        guard enclosed else { return .survey(checked: checked.count, observed: walls.count, enclosed: false) }
+        let doors = memory.doors.filter { door in
+            door.stable && boundaryIDs.contains(door.wallID) && door.id != entranceID &&
+                memory.walls.first(where: { $0.id == door.wallID })?.contains(door.point) == true
+        }
+        if exitID == nil || !doors.contains(where: { $0.id == exitID }) {
+            exitID = doors.filter { door in
+                guard let wall = walls.first(where: { $0.id == door.wallID }) else { return false }
+                let side = wall.side(origin!) >= 0 ? 1.0 : -1.0
+                let entry = door.point.offset(x: side * wall.normal.x * 0.7, z: side * wall.normal.z * 0.7)
+                return memory.blockingWall(from: here, to: entry) == nil
+            }.min { here.distance($0.point) < here.distance($1.point) }?.id
+        }
+        guard let door = doors.first(where: { $0.id == exitID }), let wall = walls.first(where: { $0.id == door.wallID }) else { return .findDoor }
+        exitSide = wall.side(origin!) >= 0 ? 1 : -1
+        let entry = door.point.offset(x: wall.normal.x * exitSide * 0.7, z: wall.normal.z * exitSide * 0.7)
+        let crossing = here.distance(entry) < 0.5 || abs(wall.side(here)) < 0.65 && abs(wall.along(here) - wall.along(door.point)) < door.width / 2
+        let goal = crossing ? door.point.offset(x: -wall.normal.x * exitSide * 0.8, z: -wall.normal.z * exitSide * 0.8) : entry
+        guard memory.blockingWall(from: here, to: goal, ignoring: crossing ? wall.id : nil) == nil else { return .findDoor }
+        return .doorway(goal, crossing: crossing)
+    }
 }
