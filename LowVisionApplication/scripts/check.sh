@@ -10,9 +10,15 @@ FEEDBACK_CHECK_DIR="$(mktemp -d /tmp/sigaida-feedback-check.XXXXXX)"
 trap 'rm -rf "$FEEDBACK_CHECK_DIR"' EXIT
 xcrun swiftc -module-cache-path "$FEEDBACK_CHECK_DIR/cache" \
   LowVisionApplication/ios/BlindNavigator/App/Feedback.swift \
+  LowVisionApplication/ios/BlindNavigator/App/Narration.swift \
+  LowVisionApplication/ios/BlindNavigator/App/ObjectNames.swift \
   LowVisionApplication/tests/feedback_policy_tests.swift -o "$FEEDBACK_CHECK_DIR/feedback-tests"
 "$FEEDBACK_CHECK_DIR/feedback-tests"
 xcrun swiftc -module-cache-path "$FEEDBACK_CHECK_DIR/cache" \
   LowVisionApplication/ios/BlindNavigator/App/NavigationMemory.swift \
   LowVisionApplication/tests/navigation_memory_tests.swift -o "$FEEDBACK_CHECK_DIR/navigation-tests"
 "$FEEDBACK_CHECK_DIR/navigation-tests"
+xcrun swiftc -module-cache-path "$FEEDBACK_CHECK_DIR/cache" \
+  LowVisionApplication/ios/BlindNavigator/App/ObjectNames.swift \
+  LowVisionApplication/tests/object_names_tests.swift -o "$FEEDBACK_CHECK_DIR/object-name-tests"
+"$FEEDBACK_CHECK_DIR/object-name-tests"

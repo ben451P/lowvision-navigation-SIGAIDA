@@ -1,47 +1,93 @@
 import Foundation
 
-// Pure timing policy: no pending queue of stale camera observations.
-// An update skipped while speaking is reconsidered only when a fresh frame arrives.
-struct FeedbackPolicy {
-    private var lastKey = ""
-    private var lastTime = -Double.infinity
-    private var lastHazardTime = -Double.infinity
-    private var lastWasHazard = false
+// Speech timing and wording live in Narration.swift (SpeechGate, SceneNarrator, Phrase).
 
-    mutating func shouldAnnounce(key: String, hazard: Bool, speaking: Bool,
-                                now: Double, force: Bool = false) -> Bool {
-        let newHazard = hazard && !lastWasHazard && now - lastHazardTime >= 3
-        guard force || !speaking || newHazard else { return false }
-        guard force || newHazard || key != lastKey || now - lastTime >= 8 else { return false }
-        guard force || newHazard || now - lastTime >= (hazard ? 3 : 4) else { return false }
-        lastKey = key
-        lastTime = now
-        lastWasHazard = hazard
-        if hazard { lastHazardTime = now }
-        return true
+/// Units for displayed and spoken distances. Native guidance is always produced in meters;
+/// this only rewrites the wording, never the measurement or any decision threshold.
+enum DistanceUnit: String, CaseIterable, Identifiable {
+    case meters, feet
+    var id: String { rawValue }
+    var title: String { self == .meters ? "Meters" : "Feet" }
+
+    /// "2.1 meters" becomes "7 feet". Whole feet avoid reading out false precision.
+    func apply(to message: String) -> String {
+        guard self == .feet,
+              let regex = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?) meters?\b"#) else { return message }
+        let text = NSMutableString(string: message)
+        for match in regex.matches(in: message, range: NSRange(location: 0, length: text.length)).reversed() {
+            guard let meters = Double(text.substring(with: match.range(at: 1))) else { continue }
+            let feet = max(1, Int((meters * 3.28084).rounded()))
+            text.replaceCharacters(in: match.range, with: feet == 1 ? "1 foot" : "\(feet) feet")
+        }
+        return text as String
+    }
+}
+
+/// Speech speeds offered in settings, as AVSpeechUtterance rates (0.5 is the system default).
+enum SpeechSpeed: Int, CaseIterable, Identifiable {
+    case verySlow, slow, normal, fast, veryFast
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .verySlow: return "Very slow"
+        case .slow: return "Slow"
+        case .normal: return "Normal"
+        case .fast: return "Fast"
+        case .veryFast: return "Very fast"
+        }
+    }
+    var rate: Float {
+        switch self {
+        case .verySlow: return 0.38
+        case .slow: return 0.45
+        case .normal: return 0.5
+        case .fast: return 0.56
+        case .veryFast: return 0.62
+        }
+    }
+}
+
+enum CueDirection: Equatable {
+    case left, ahead, right
+    /// Stereo position of the proximity beep: the same thirds of the camera view the
+    /// spoken guidance uses, so sound and speech never disagree.
+    var pan: Float {
+        switch self {
+        case .left: return -0.85
+        case .ahead: return 0
+        case .right: return 0.85
+        }
+    }
+}
+
+/// A repeating cue while the target is in view, faster as it gets closer.
+struct ProximityCue: Equatable {
+    let direction: CueDirection
+    let distance: Double?
+
+    /// Reads the native "found" wording: "<label> detected <left|ahead|right>, ...".
+    static func parse(_ message: String, distance: Double?) -> ProximityCue? {
+        guard let marker = message.range(of: " detected ", options: .backwards) else { return nil }
+        let rest = message[marker.upperBound...]
+        let direction: CueDirection
+        if rest.hasPrefix("left") { direction = .left }
+        else if rest.hasPrefix("right") { direction = .right }
+        else if rest.hasPrefix("ahead") { direction = .ahead }
+        else { return nil }
+        return ProximityCue(direction: direction, distance: distance)
     }
 
-    mutating func reset() { self = FeedbackPolicy() }
-
-    static func spokenText(_ message: String) -> String {
-        // Keep precise, full guidance on screen. Speak shorter live descriptions.
-        if message.hasPrefix("Caution: ") {
-            return message.components(separatedBy: ". ").first! + "."
-        }
-        if message.contains(" detected ") {
-            return message.replacingOccurrences(of: " detected ", with: " ")
-                .replacingOccurrences(of: "about ", with: "")
-                .replacingOccurrences(of: " meters away", with: " meters")
-        }
-        return message
+    /// Seconds between pulses: about 0.2 s within half a meter, 1.2 s beyond 3.5 m.
+    /// Without depth the rate stays constant rather than implying a distance.
+    var interval: Double {
+        guard let distance else { return 0.8 }
+        return min(1.2, max(0.15, 0.15 + 0.3 * distance))
     }
 
-    static func key(_ message: String, distance: Double?) -> String {
-        // Tenths-of-a-meter jitter and elapsed seconds don't create a new announcement.
-        let words = message.replacingOccurrences(of: #"\d+(?:\.\d+)?"#,
-                                                  with: "#", options: .regularExpression)
-        let range = distance.map { $0 < 1.5 ? "near" : $0 < 3 ? "middle" : "far" } ?? "unknown"
-        return words + "|" + range
+    /// Vibration strength: stronger when closer.
+    var intensity: Float {
+        guard let distance else { return 0.5 }
+        return Float(max(0.3, min(1, 1 - distance / 4)))
     }
 }
 
@@ -50,7 +96,11 @@ import AVFoundation
 import CoreHaptics
 import UIKit
 
-final class Feedback {
+extension DistanceUnit {
+    static var localeDefault: DistanceUnit { Locale.current.measurementSystem == .us ? .feet : .meters }
+}
+
+final class Feedback: NSObject, AVSpeechSynthesizerDelegate {
     static var supportsHaptics: Bool { CHHapticEngine.capabilitiesForHardware().supportsHaptics }
     var speechEnabled = true {
         didSet { if !speechEnabled { speech.stopSpeaking(at: .immediate) } }
@@ -59,16 +109,37 @@ final class Feedback {
     var soundCuesEnabled = !Feedback.supportsHaptics {
         didSet { if !soundCuesEnabled { tone?.stop() } }
     }
+    /// Repeating target cues while the object stays in view. Off restores one cue per announcement.
+    var proximityEnabled = true {
+        didSet { if !proximityEnabled { stopProximity() } }
+    }
+    var speechRate: Float = 0.5
+    var distanceUnit = DistanceUnit.meters
     private let speech = AVSpeechSynthesizer()
     private var engine: CHHapticEngine?
     private var tone: AVAudioPlayer?
-    private var policy = FeedbackPolicy()
-    private var pausedMessage: String?
+    private var gate = SpeechGate()
+    private var lastSpeechEnded = -Double.infinity
     private var voiceOverMessage: String?
     private var voiceOverUntil = -Double.infinity
     private var announcementObserver: NSObjectProtocol?
+    private var engineObserver: NSObjectProtocol?
 
-    init() {
+    // Proximity beacon: one short tone at a time, panned left/right by an audio engine.
+    private let audioEngine = AVAudioEngine()
+    private let beaconPlayer = AVAudioPlayerNode()
+    private var beaconConnected = false
+    private var beaconBuffers: [Int: AVAudioPCMBuffer] = [:]
+    private var proximity: ProximityCue?
+    private var proximityUpdated = -Double.infinity
+    private var lastPulse = -Double.infinity
+    private var proximityHoldUntil = -Double.infinity
+    private var proximityTimer: Timer?
+    private static let beaconFormat = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+
+    override init() {
+        super.init()
+        speech.delegate = self
         announcementObserver = NotificationCenter.default.addObserver(
             forName: UIAccessibility.announcementDidFinishNotification, object: nil, queue: .main
         ) { [weak self] note in
@@ -77,58 +148,207 @@ final class Feedback {
                   text == self.voiceOverMessage else { return }
             self.voiceOverMessage = nil
             self.voiceOverUntil = -.infinity
+            self.lastSpeechEnded = ProcessInfo.processInfo.systemUptime
         }
+        // A route change (e.g. headphones) stops the engine; the next pulse restarts it.
+        engineObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: audioEngine, queue: .main
+        ) { [weak self] _ in self?.audioEngine.stop() }
     }
 
-    deinit { if let announcementObserver { NotificationCenter.default.removeObserver(announcementObserver) } }
+    deinit {
+        if let announcementObserver { NotificationCenter.default.removeObserver(announcementObserver) }
+        if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
+    }
 
-    func announce(_ message: String, hazard: Bool = false, distance: Double? = nil, force: Bool = false) {
+    /// Speaks one short phrase if its priority allows it now, and returns whether it was allowed.
+    /// Routine phrases never interrupt and are dropped (not queued) when the app is speaking;
+    /// answers to the user and hazards interrupt. With speech off, timing still applies so
+    /// cues stay in step.
+    @discardableResult
+    func say(_ text: String, key: String? = nil, priority: SpeechPriority = .answer) -> Bool {
+        guard !text.isEmpty else { return false }
         let now = ProcessInfo.processInfo.systemUptime
-        let speaking = speech.isSpeaking || (UIAccessibility.isVoiceOverRunning && now < voiceOverUntil)
-        guard policy.shouldAnnounce(key: FeedbackPolicy.key(message, distance: distance),
-                                    hazard: hazard, speaking: speaking, now: now, force: force) else { return }
-        pausedMessage = nil
-        if speechEnabled {
-            let text = force ? message : FeedbackPolicy.spokenText(message)
-            if UIAccessibility.isVoiceOverRunning {
-                // Routine announcements queue behind the user's current VoiceOver focus.
-                // We keep at most one own announcement outstanding, rather than posting every frame.
-                speech.stopSpeaking(at: .immediate)
-                voiceOverMessage = text
-                voiceOverUntil = now + max(8, Double(text.count) / 10 + 3)
-                let value = NSAttributedString(string: text, attributes: [
-                    NSAttributedString.Key.accessibilitySpeechQueueAnnouncement: !(hazard || force)
-                ])
-                UIAccessibility.post(notification: .announcement, argument: value)
-            } else {
-                // Policy permits interruption only for a new hazard or an explicit Repeat/pause.
-                if speech.isSpeaking { speech.stopSpeaking(at: .immediate) }
-                activateAudio()
-                let utterance = AVSpeechUtterance(string: text)
-                utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-                speech.speak(utterance)
+        let voiceOver = UIAccessibility.isVoiceOverRunning
+        let speaking = speechEnabled && (speech.isSpeaking || (voiceOver && now < voiceOverUntil))
+        let silentFor = speaking ? 0 : now - lastSpeechEnded
+        guard gate.allow(key: key ?? text, priority: priority, speaking: speaking,
+                         silentFor: silentFor, now: now) else { return false }
+        guard speechEnabled else { return true }
+        let spoken = distanceUnit.apply(to: text)
+        if voiceOver {
+            // VoiceOver reads it in the user's own voice and speed. Routine phrases wait
+            // behind whatever VoiceOver is saying; hazards and answers go first.
+            speech.stopSpeaking(at: .immediate)
+            voiceOverMessage = spoken
+            voiceOverUntil = now + max(3, Double(spoken.count) / 12 + 2)
+            let value = NSAttributedString(string: spoken, attributes: [
+                NSAttributedString.Key.accessibilitySpeechQueueAnnouncement: priority == .routine
+            ])
+            UIAccessibility.post(notification: .announcement, argument: value)
+        } else {
+            if speech.isSpeaking { speech.stopSpeaking(at: .immediate) }
+            activateAudio()
+            let utterance = AVSpeechUtterance(string: spoken)
+            utterance.rate = speechRate
+            speech.speak(utterance)
+        }
+        return true
+    }
+
+    /// A hazard warning: interrupts speech, pauses proximity beeps and plays three quick cues.
+    func hazard(_ phrase: String) {
+        proximityHoldUntil = ProcessInfo.processInfo.systemUptime + 2
+        if say(phrase, priority: .hazard) { playCue(hazard: true, distance: nil) }
+    }
+
+    /// One target cue, used when proximity cues are off.
+    func foundCue(distance: Double?) {
+        guard !proximityEnabled else { return }
+        playCue(hazard: false, distance: distance)
+    }
+
+    /// Stops beeps and vibration that imply a live target, but lets current speech finish.
+    func stopCues() {
+        stopProximity()
+        tone?.stop()
+    }
+
+    /// Feeds the latest live result to the proximity cue. A missing cue is not an
+    /// immediate stop: the beeps fade out if the object stays out of view for 1.5 s.
+    func updateProximity(_ cue: ProximityCue?) {
+        guard proximityEnabled, let cue else { return }
+        proximity = cue
+        proximityUpdated = ProcessInfo.processInfo.systemUptime
+        guard proximityTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.proximityTick() }
+        RunLoop.main.add(timer, forMode: .common)
+        proximityTimer = timer
+    }
+
+    func testCue() {
+        guard proximityEnabled else { playCue(hazard: false, distance: nil); return }
+        // Demonstrate left, ahead and right, each getting closer.
+        let samples = [ProximityCue(direction: .left, distance: 2.5),
+                       ProximityCue(direction: .ahead, distance: 1.2),
+                       ProximityCue(direction: .right, distance: 0.4)]
+        for (index, cue) in samples.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(index) * 0.7) { [weak self] in
+                self?.pulse(cue)
             }
         }
-        // Searching/status messages must not produce misleading target pulses.
-        if hazard || message.contains(" detected ") { playCue(hazard: hazard, distance: distance) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            // Leave a live session's beeps alone; otherwise release the engine and audio session.
+            guard let self, self.proximityTimer == nil else { return }
+            self.stopBeaconAudio()
+        }
     }
 
-    // Tracking callbacks can arrive 60 times/sec. Cancel old guidance only on transition,
-    // then allow the pause explanation to finish instead of restarting it every frame.
-    func pauseGuidance(_ message: String) {
-        guard pausedMessage != message else { return }
-        stop()
-        announce(message, force: true)
-        pausedMessage = message
+    private func proximityTick() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard proximityEnabled, let cue = proximity, now - proximityUpdated <= 1.5 else {
+            stopProximity()
+            return
+        }
+        guard now >= proximityHoldUntil, now - lastPulse >= cue.interval else { return }
+        lastPulse = now
+        pulse(cue)
     }
 
-    func testCue() { playCue(hazard: false, distance: nil) }
+    private func pulse(_ cue: ProximityCue) {
+        if soundCuesEnabled { playBeacon(cue) }
+        if hapticsEnabled && Self.supportsHaptics {
+            playHaptic(count: 1, intensity: cue.intensity, sharpness: cue.direction == .ahead ? 0.8 : 0.4)
+        }
+    }
+
+    private func playBeacon(_ cue: ProximityCue) {
+        do {
+            if !beaconConnected {
+                audioEngine.attach(beaconPlayer)
+                audioEngine.connect(beaconPlayer, to: audioEngine.mainMixerNode, format: Self.beaconFormat)
+                beaconConnected = true
+            }
+            if !audioEngine.isRunning {
+                activateAudio()
+                try audioEngine.start()
+            }
+            if !beaconPlayer.isPlaying { beaconPlayer.play() }
+            beaconPlayer.pan = cue.direction.pan
+            // Stay audible under speech without masking it.
+            beaconPlayer.volume = speech.isSpeaking ? 0.15 : 0.45
+            // Higher pitch when the object is straight ahead.
+            beaconPlayer.scheduleBuffer(beaconBuffer(frequency: cue.direction == .ahead ? 880 : 620),
+                                        completionHandler: nil)
+        } catch {
+            // Audio unavailable (e.g. during a call): speech and vibration continue.
+        }
+    }
+
+    private func beaconBuffer(frequency: Int) -> AVAudioPCMBuffer {
+        if let buffer = beaconBuffers[frequency] { return buffer }
+        let format = Self.beaconFormat
+        let duration = 0.06
+        let frames = AVAudioFrameCount(format.sampleRate * duration)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+        buffer.frameLength = frames
+        let samples = buffer.floatChannelData![0]
+        for i in 0..<Int(frames) {
+            let t = Double(i) / format.sampleRate
+            let envelope = min(1, t / 0.005) * min(1, (duration - t) / 0.02)
+            samples[i] = Float(sin(2 * Double.pi * Double(frequency) * t) * envelope * 0.6)
+        }
+        beaconBuffers[frequency] = buffer
+        return buffer
+    }
+
+    private func stopProximity() {
+        proximityTimer?.invalidate()
+        proximityTimer = nil
+        proximity = nil
+        lastPulse = -.infinity
+        proximityHoldUntil = -.infinity
+        stopBeaconAudio()
+    }
+
+    private func stopBeaconAudio() {
+        if beaconConnected { beaconPlayer.stop() }
+        if audioEngine.isRunning { audioEngine.stop() }
+        releaseAudioSoon(after: 0.3)
+    }
 
     private func activateAudio() {
         // Guidance should follow media volume, including when the device is in silent mode.
+        // Voice-prompt mode lowers music and pauses spoken audio (podcasts) while guidance plays,
+        // as navigation apps do; other audio returns to normal once guidance is idle.
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        do {
+            try session.setCategory(.playback, mode: .voicePrompt,
+                                    options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        } catch {
+            try? session.setCategory(.playback, mode: .default, options: [.duckOthers])
+        }
         try? session.setActive(true)
+    }
+
+    private func releaseAudioSoon(after delay: Double = 0.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.releaseAudioIfIdle() }
+    }
+
+    private func releaseAudioIfIdle() {
+        guard !speech.isSpeaking, proximityTimer == nil, !(tone?.isPlaying ?? false),
+              !audioEngine.isRunning else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        lastSpeechEnded = ProcessInfo.processInfo.systemUptime
+        releaseAudioSoon()
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        lastSpeechEnded = ProcessInfo.processInfo.systemUptime
+        releaseAudioSoon()
     }
 
     private func playCue(hazard: Bool, distance: Double?) {
@@ -138,9 +358,16 @@ final class Feedback {
                 tone = try AVAudioPlayer(data: Self.cueWave(hazard: hazard))
                 tone?.volume = 0.35
                 tone?.play()
+                releaseAudioSoon(after: 1.2)
             } catch { tone = nil }
         }
         guard hapticsEnabled, Self.supportsHaptics else { return }
+        playHaptic(count: hazard ? 3 : 1,
+                   intensity: hazard ? 1 : ((distance ?? 10) < 1.5 ? 0.8 : 0.4),
+                   sharpness: hazard ? 1 : 0.4)
+    }
+
+    private func playHaptic(count: Int, intensity: Float, sharpness: Float) {
         do {
             if engine == nil {
                 engine = try CHHapticEngine()
@@ -149,12 +376,10 @@ final class Feedback {
                 }
             }
             try engine?.start()
-            let count = hazard ? 3 : 1
-            let intensity: Float = hazard ? 1 : ((distance ?? 10) < 1.5 ? 0.8 : 0.4)
             let events = (0..<count).map { index in
                 CHHapticEvent(eventType: .hapticTransient, parameters: [
                     CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: hazard ? 1 : 0.4)
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)
                 ], relativeTime: Double(index) * 0.18)
             }
             let pattern = try CHHapticPattern(events: events, parameters: [])
@@ -189,10 +414,10 @@ final class Feedback {
         speech.stopSpeaking(at: .immediate)
         tone?.stop()
         engine?.stop(completionHandler: nil)
+        stopProximity()
         voiceOverMessage = nil
         voiceOverUntil = -.infinity
-        pausedMessage = nil
-        policy.reset()
+        gate.reset()
     }
 }
 #endif

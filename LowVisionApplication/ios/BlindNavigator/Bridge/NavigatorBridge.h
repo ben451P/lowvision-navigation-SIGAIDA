@@ -2,6 +2,15 @@
 #import <ARKit/ARKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
+/// One recognized object in the current frame, independent of the selected target.
+@interface NavigatorSceneObject : NSObject
+@property(nonatomic, copy) NSString *category;
+@property(nonatomic) double confidence;
+@property(nonatomic, copy) NSString *direction; // left, ahead or right
+@property(nonatomic) double distanceMeters;     // -1 when depth is unavailable
+@property(nonatomic, copy) NSArray<NSNumber *> *world;
+@end
+
 @interface NavigatorResult : NSObject
 @property(nonatomic, copy) NSString *status;
 @property(nonatomic, copy) NSString *message;
@@ -9,6 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) double doorWidth;
 @property(nonatomic, copy) NSArray<NSNumber *> *doorWorld;
 @property(nonatomic, copy) NSArray<NSNumber *> *targetWorld;
+/// Every recognized object, nearest measured first.
+@property(nonatomic, copy) NSArray<NavigatorSceneObject *> *scene;
 @end
 
 @interface NavigatorBridge : NSObject

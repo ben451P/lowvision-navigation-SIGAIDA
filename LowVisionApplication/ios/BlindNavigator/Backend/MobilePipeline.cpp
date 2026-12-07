@@ -181,6 +181,9 @@ Result MobilePipeline::processImpl(const Frame &f, const std::vector<Observation
                                     (hazardDepth < 0 ? "estimated nearby" : "nearby") +
                                     ". Pause and check your surroundings."};
     }
+    // No target: describe the scene. process() attaches every recognized object.
+    if (target.empty() && personal.empty())
+        return {Status::searching, "Describing what is in view."};
     if (std::none_of(classes.begin(), classes.end(),
                      [&](const auto &c) { return canonical(c) == target; }))
         return {Status::unavailable,
@@ -290,6 +293,57 @@ Result MobilePipeline::process(const Frame &f, const std::vector<Observation> &o
         result.doorWidth = width;
         nearest = z;
     }
+    // Every recognized object, independent of the target, with the same confidence
+    // threshold, direction thirds and depth sampling as target guidance.
+    const double imageWidth = f.y.height;
+    for (const auto &d : objects) {
+        if (d.confidence < .25)
+            continue;
+        SceneObject seen{d.category, d.confidence, direction(d, imageWidth)};
+        const double z = depthAt(f, d);
+        if (z > 0) {
+            double k[9], m[16], point[3];
+            std::copy(f.intrinsics.begin(), f.intrinsics.end(), k);
+            std::copy(f.cameraToWorld.begin(), f.cameraToWorld.end(), m);
+            checked(spatial_project((d.y1 + d.y2) / 2, f.y.height - (d.x1 + d.x2) / 2,
+                                    z, k, m, point));
+            seen.distanceMeters =
+                std::hypot(std::hypot(point[0] - m[12], point[1] - m[13]), point[2] - m[14]);
+            seen.world.assign(point, point + 3);
+            rememberSceneObject(f, d.category, d.confidence, point);
+        }
+        result.scene.push_back(std::move(seen));
+    }
+    // Nearest measured objects first, then unmeasured ones, most confident first.
+    std::stable_sort(result.scene.begin(), result.scene.end(), [](const auto &a, const auto &b) {
+        const bool aMeasured = a.distanceMeters >= 0, bMeasured = b.distanceMeters >= 0;
+        if (aMeasured != bMeasured)
+            return aMeasured;
+        if (aMeasured && a.distanceMeters != b.distanceMeters)
+            return a.distanceMeters < b.distanceMeters;
+        return a.confidence > b.confidence;
+    });
     return result;
+}
+
+// Automatic memory: the latest measured position of each object type in this map,
+// whether or not it was the target.
+void MobilePipeline::rememberSceneObject(const Frame &f, const std::string &category,
+                                         double confidence, const double *point) {
+    const auto name = canonical(category);
+    // People and cars move, and a stored location of a person is sensitive. Weak detections
+    // are still described but not stored, so memory keeps steadier sightings.
+    if (name == "person" || name == "car" || confidence < .4)
+        return;
+    const std::string key = "category:" + name;
+    const double stamp = persistent ? f.wallTime : f.timestamp;
+    double previous = 0;
+    const int exists = spatial_seen(store, session.c_str(), key.c_str(), &previous);
+    checked(exists);
+    // Bound disk transactions: at most one write per object type every 2 seconds.
+    if (exists && stamp >= previous && stamp - previous < 2)
+        return;
+    checked(spatial_remember(store, session.c_str(), key.c_str(), name.c_str(), "", point,
+                             confidence, stamp));
 }
 } // namespace navigator

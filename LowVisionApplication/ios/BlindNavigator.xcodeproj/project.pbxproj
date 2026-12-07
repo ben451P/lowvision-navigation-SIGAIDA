@@ -1,358 +1,73 @@
 // !$*UTF8*$!
-{
-	archiveVersion = 1;
-	classes = {
-	};
-	objectVersion = 56;
-	objects = {
-
-/* Begin PBXBuildFile section */
-		17695A4B61833029467B368E = {isa = PBXBuildFile; fileRef = 66CA3986BEAF454A61579BC5; };
-		0300CD04435650B3B963A0E1 /* BlindNavigator/Backend/NavigatorBackend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 18D6BD99D2F3E222FAADE326 /* BlindNavigator/Backend/NavigatorBackend.cpp */; };
-		032FF4773C367D79BF32D422 /* BlindNavigator/Resources/schema.sql in Resources */ = {isa = PBXBuildFile; fileRef = 745F7CE19C2652979367DA36 /* BlindNavigator/Resources/schema.sql */; };
-		1F472C3BA8CB269C776A24FF /* Vendor/onnxruntime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B19BA0E87F402338FD47F45E /* Vendor/onnxruntime.xcframework */; };
-		220F1CB5AE897123F7B8265D /* BlindNavigator/Resources/yoloe-26n-seg.manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 6585754D11150E19257B4E46 /* BlindNavigator/Resources/yoloe-26n-seg.manifest.json */; };
-		404DA911DDDEAA493F8CEF67 /* BlindNavigator/Backend/MobilePipeline.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B04D85262D2FE4BC9B9DCAE7 /* BlindNavigator/Backend/MobilePipeline.cpp */; };
-		50FACF58241485B39A4DAD4E /* BlindNavigator/App/Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CA770F4287419A464D48C63 /* BlindNavigator/App/Feedback.swift */; };
-		6F4493B2570E593506B8AB58 /* BlindNavigator/App/NavigatorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F717851F92537C847DB98D62 /* BlindNavigator/App/NavigatorModel.swift */; };
-		6F7497A3303D6A7F3737281E /* BlindNavigator/Backend/PersonalRecognition.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B7A698DC4691C2133551F68C /* BlindNavigator/Backend/PersonalRecognition.cpp */; };
-		70A5D6464AA4E4C46B2EAA61 /* ../../spatial/companion_bridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2BA7E3FBCEC24DD321FB48C0 /* ../../spatial/companion_bridge.cpp */; };
-		7372DAB0F6248AD37B0640DD /* BlindNavigator/Resources/yoloe-26n-seg.onnx in Resources */ = {isa = PBXBuildFile; fileRef = 5BCFB5A1953C51888ECE7A11 /* BlindNavigator/Resources/yoloe-26n-seg.onnx */; };
-		7D3450CD0A7D14F273D30C97 /* BlindNavigator/Resources/ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 20A4AC858F313D2613B60E42 /* BlindNavigator/Resources/ThirdPartyNotices.txt */; };
-		80CB4F07DF4637F3AE4D6D32 /* BlindNavigator/App/BlindNavigatorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1BF069932B0EE2B1973528 /* BlindNavigator/App/BlindNavigatorApp.swift */; };
-		8472BB9112347AA8C9470B1B /* BlindNavigator/Resources/personal_encoder.onnx in Resources */ = {isa = PBXBuildFile; fileRef = F0601DA5171203CC22C6BC00 /* BlindNavigator/Resources/personal_encoder.onnx */; };
-		9E1926D5566E1EE39996618F /* BlindNavigator/Bridge/NavigatorBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0BA9F14676C476EC06E5360E /* BlindNavigator/Bridge/NavigatorBridge.mm */; };
-		A10AE3EB2B2B4A8BB090CB54 /* ../../perception/src/detector.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34156AB9178D39D9791338E4 /* ../../perception/src/detector.cpp */; };
-		AA29039A35898BCCCFC7C008 /* ../../spatial/database.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 16B8FC004CD011CD08453A75 /* ../../spatial/database.cpp */; };
-		ADE228B90671CD67A689E1C7 /* Vendor/opencv2.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA18C154EC2F52BE6BDD4EBB /* Vendor/opencv2.xcframework */; };
-		CFAFCBFA855EC88E7392D59B /* ../../perception/src/preprocess.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 17F070524381140BF1663B68 /* ../../perception/src/preprocess.cpp */; };
-		DF76ECE45487031D5FECF81A /* BlindNavigator/Resources/personal_encoder.manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = D8A7223BE9A51A2625AB3F5F /* BlindNavigator/Resources/personal_encoder.manifest.json */; };
-		E3083B237823E906E9C33236 /* BlindNavigator/Resources/original.png in Resources */ = {isa = PBXBuildFile; fileRef = D97D1E6D740D9CEE1ED5D14C /* BlindNavigator/Resources/original.png */; };
-		FA49BA603E16346F10C8EE4E /* ../../spatial/spatial.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5D17045BDDC8DEC0BDBCD3C0 /* ../../spatial/spatial.cpp */; };
-/* End PBXBuildFile section */
-
-/* Begin PBXFileReference section */
-		66CA3986BEAF454A61579BC5 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlindNavigator/App/NavigationMemory.swift; sourceTree = "<group>"; };
-		0BA9F14676C476EC06E5360E /* BlindNavigator/Bridge/NavigatorBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = BlindNavigator/Bridge/NavigatorBridge.mm; sourceTree = "<group>"; };
-		16B8FC004CD011CD08453A75 /* ../../spatial/database.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../spatial/database.cpp; sourceTree = "<group>"; };
-		17F070524381140BF1663B68 /* ../../perception/src/preprocess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../perception/src/preprocess.cpp; sourceTree = "<group>"; };
-		18D6BD99D2F3E222FAADE326 /* BlindNavigator/Backend/NavigatorBackend.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlindNavigator/Backend/NavigatorBackend.cpp; sourceTree = "<group>"; };
-		20A4AC858F313D2613B60E42 /* BlindNavigator/Resources/ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = BlindNavigator/Resources/ThirdPartyNotices.txt; sourceTree = "<group>"; };
-		2BA7E3FBCEC24DD321FB48C0 /* ../../spatial/companion_bridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../spatial/companion_bridge.cpp; sourceTree = "<group>"; };
-		2D1BF069932B0EE2B1973528 /* BlindNavigator/App/BlindNavigatorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlindNavigator/App/BlindNavigatorApp.swift; sourceTree = "<group>"; };
-		2D1D56E8DF2690295B582A6A /* BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h"; sourceTree = "<group>"; };
-		34156AB9178D39D9791338E4 /* ../../perception/src/detector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../perception/src/detector.cpp; sourceTree = "<group>"; };
-		38A007151ABE87CC01A5B6E9 /* BlindNavigator.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = BlindNavigator.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		54098485CCF21D7C19E39B0D /* BlindNavigator/Backend/MobilePipeline.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = BlindNavigator/Backend/MobilePipeline.hpp; sourceTree = "<group>"; };
-		5BCFB5A1953C51888ECE7A11 /* BlindNavigator/Resources/yoloe-26n-seg.onnx */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/yoloe-26n-seg.onnx"; sourceTree = "<group>"; };
-		5D17045BDDC8DEC0BDBCD3C0 /* ../../spatial/spatial.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../spatial/spatial.cpp; sourceTree = "<group>"; };
-		6585754D11150E19257B4E46 /* BlindNavigator/Resources/yoloe-26n-seg.manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "BlindNavigator/Resources/yoloe-26n-seg.manifest.json"; sourceTree = "<group>"; };
-		745F7CE19C2652979367DA36 /* BlindNavigator/Resources/schema.sql */ = {isa = PBXFileReference; lastKnownFileType = text; path = BlindNavigator/Resources/schema.sql; sourceTree = "<group>"; };
-		7CA770F4287419A464D48C63 /* BlindNavigator/App/Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlindNavigator/App/Feedback.swift; sourceTree = "<group>"; };
-		7D661CB9721BA1126A8EC4AC /* BlindNavigator/Bridge/NavigatorBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlindNavigator/Bridge/NavigatorBridge.h; sourceTree = "<group>"; };
-		A2FBF297CEAB4F83F54B9404 /* BlindNavigator/Backend/PersonalRecognition.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = BlindNavigator/Backend/PersonalRecognition.hpp; sourceTree = "<group>"; };
-		AA18C154EC2F52BE6BDD4EBB /* Vendor/opencv2.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Vendor/opencv2.xcframework; sourceTree = "<group>"; };
-		B04D85262D2FE4BC9B9DCAE7 /* BlindNavigator/Backend/MobilePipeline.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlindNavigator/Backend/MobilePipeline.cpp; sourceTree = "<group>"; };
-		B19BA0E87F402338FD47F45E /* Vendor/onnxruntime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Vendor/onnxruntime.xcframework; sourceTree = "<group>"; };
-		B7A698DC4691C2133551F68C /* BlindNavigator/Backend/PersonalRecognition.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlindNavigator/Backend/PersonalRecognition.cpp; sourceTree = "<group>"; };
-		D2B509E06ABF68C5DE678A3E /* BlindNavigator/Backend/NavigatorBackend.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = BlindNavigator/Backend/NavigatorBackend.hpp; sourceTree = "<group>"; };
-		D8A7223BE9A51A2625AB3F5F /* BlindNavigator/Resources/personal_encoder.manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = BlindNavigator/Resources/personal_encoder.manifest.json; sourceTree = "<group>"; };
-		D97D1E6D740D9CEE1ED5D14C /* BlindNavigator/Resources/original.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = BlindNavigator/Resources/original.png; sourceTree = "<group>"; };
-		F0601DA5171203CC22C6BC00 /* BlindNavigator/Resources/personal_encoder.onnx */ = {isa = PBXFileReference; lastKnownFileType = text; path = BlindNavigator/Resources/personal_encoder.onnx; sourceTree = "<group>"; };
-		F717851F92537C847DB98D62 /* BlindNavigator/App/NavigatorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlindNavigator/App/NavigatorModel.swift; sourceTree = "<group>"; };
-/* End PBXFileReference section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		7561BFB015D8F536760CB671 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				1F472C3BA8CB269C776A24FF /* Vendor/onnxruntime.xcframework in Frameworks */,
-				ADE228B90671CD67A689E1C7 /* Vendor/opencv2.xcframework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
-
-/* Begin PBXGroup section */
-		64292B1C2B2E13EAD8788FC8 = {
-			isa = PBXGroup;
-			children = (
-				66CA3986BEAF454A61579BC5,
-				2D1BF069932B0EE2B1973528 /* BlindNavigator/App/BlindNavigatorApp.swift */,
-				7CA770F4287419A464D48C63 /* BlindNavigator/App/Feedback.swift */,
-				F717851F92537C847DB98D62 /* BlindNavigator/App/NavigatorModel.swift */,
-				B04D85262D2FE4BC9B9DCAE7 /* BlindNavigator/Backend/MobilePipeline.cpp */,
-				54098485CCF21D7C19E39B0D /* BlindNavigator/Backend/MobilePipeline.hpp */,
-				18D6BD99D2F3E222FAADE326 /* BlindNavigator/Backend/NavigatorBackend.cpp */,
-				D2B509E06ABF68C5DE678A3E /* BlindNavigator/Backend/NavigatorBackend.hpp */,
-				B7A698DC4691C2133551F68C /* BlindNavigator/Backend/PersonalRecognition.cpp */,
-				A2FBF297CEAB4F83F54B9404 /* BlindNavigator/Backend/PersonalRecognition.hpp */,
-				2D1D56E8DF2690295B582A6A /* BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h */,
-				7D661CB9721BA1126A8EC4AC /* BlindNavigator/Bridge/NavigatorBridge.h */,
-				0BA9F14676C476EC06E5360E /* BlindNavigator/Bridge/NavigatorBridge.mm */,
-				17F070524381140BF1663B68 /* ../../perception/src/preprocess.cpp */,
-				34156AB9178D39D9791338E4 /* ../../perception/src/detector.cpp */,
-				5D17045BDDC8DEC0BDBCD3C0 /* ../../spatial/spatial.cpp */,
-				16B8FC004CD011CD08453A75 /* ../../spatial/database.cpp */,
-				2BA7E3FBCEC24DD321FB48C0 /* ../../spatial/companion_bridge.cpp */,
-				5BCFB5A1953C51888ECE7A11 /* BlindNavigator/Resources/yoloe-26n-seg.onnx */,
-				6585754D11150E19257B4E46 /* BlindNavigator/Resources/yoloe-26n-seg.manifest.json */,
-				F0601DA5171203CC22C6BC00 /* BlindNavigator/Resources/personal_encoder.onnx */,
-				D8A7223BE9A51A2625AB3F5F /* BlindNavigator/Resources/personal_encoder.manifest.json */,
-				D97D1E6D740D9CEE1ED5D14C /* BlindNavigator/Resources/original.png */,
-				745F7CE19C2652979367DA36 /* BlindNavigator/Resources/schema.sql */,
-				20A4AC858F313D2613B60E42 /* BlindNavigator/Resources/ThirdPartyNotices.txt */,
-				B19BA0E87F402338FD47F45E /* Vendor/onnxruntime.xcframework */,
-				AA18C154EC2F52BE6BDD4EBB /* Vendor/opencv2.xcframework */,
-				38A007151ABE87CC01A5B6E9 /* BlindNavigator.app */,
-			);
-			sourceTree = "<group>";
-		};
-/* End PBXGroup section */
-
-/* Begin PBXNativeTarget section */
-		0E8A3AD980EC179856012B7E /* BlindNavigator */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C57128001CE614BF8549D6BB /* Build configuration list for PBXNativeTarget "BlindNavigator" */;
-			buildPhases = (
-				BCE16DD0260827ECF338C787 /* Sources */,
-				7561BFB015D8F536760CB671 /* Frameworks */,
-				0189424A5A60FED329FA868E /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = BlindNavigator;
-			productName = BlindNavigator;
-			productReference = 38A007151ABE87CC01A5B6E9 /* BlindNavigator.app */;
-			productType = "com.apple.product-type.application";
-		};
-/* End PBXNativeTarget section */
-
-/* Begin PBXProject section */
-		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
-			isa = PBXProject;
-			attributes = {
-				LastUpgradeCheck = 1600;
-			};
-			buildConfigurationList = 862894B703A6DEDF96A9DD6C /* Build configuration list for PBXProject "BlindNavigator" */;
-			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = en;
-			hasScannedForEncodings = 0;
-			knownRegions = (
-				en,
-				Base,
-			);
-			mainGroup = 64292B1C2B2E13EAD8788FC8;
-			projectDirPath = "";
-			projectRoot = "";
-			targets = (
-				0E8A3AD980EC179856012B7E /* BlindNavigator */,
-			);
-		};
-/* End PBXProject section */
-
-/* Begin PBXResourcesBuildPhase section */
-		0189424A5A60FED329FA868E /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				7372DAB0F6248AD37B0640DD /* BlindNavigator/Resources/yoloe-26n-seg.onnx in Resources */,
-				220F1CB5AE897123F7B8265D /* BlindNavigator/Resources/yoloe-26n-seg.manifest.json in Resources */,
-				8472BB9112347AA8C9470B1B /* BlindNavigator/Resources/personal_encoder.onnx in Resources */,
-				DF76ECE45487031D5FECF81A /* BlindNavigator/Resources/personal_encoder.manifest.json in Resources */,
-				E3083B237823E906E9C33236 /* BlindNavigator/Resources/original.png in Resources */,
-				032FF4773C367D79BF32D422 /* BlindNavigator/Resources/schema.sql in Resources */,
-				7D3450CD0A7D14F273D30C97 /* BlindNavigator/Resources/ThirdPartyNotices.txt in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXResourcesBuildPhase section */
-
-/* Begin PBXSourcesBuildPhase section */
-		BCE16DD0260827ECF338C787 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				17695A4B61833029467B368E,
-				80CB4F07DF4637F3AE4D6D32 /* BlindNavigator/App/BlindNavigatorApp.swift in Sources */,
-				50FACF58241485B39A4DAD4E /* BlindNavigator/App/Feedback.swift in Sources */,
-				6F4493B2570E593506B8AB58 /* BlindNavigator/App/NavigatorModel.swift in Sources */,
-				404DA911DDDEAA493F8CEF67 /* BlindNavigator/Backend/MobilePipeline.cpp in Sources */,
-				0300CD04435650B3B963A0E1 /* BlindNavigator/Backend/NavigatorBackend.cpp in Sources */,
-				6F7497A3303D6A7F3737281E /* BlindNavigator/Backend/PersonalRecognition.cpp in Sources */,
-				9E1926D5566E1EE39996618F /* BlindNavigator/Bridge/NavigatorBridge.mm in Sources */,
-				CFAFCBFA855EC88E7392D59B /* ../../perception/src/preprocess.cpp in Sources */,
-				A10AE3EB2B2B4A8BB090CB54 /* ../../perception/src/detector.cpp in Sources */,
-				FA49BA603E16346F10C8EE4E /* ../../spatial/spatial.cpp in Sources */,
-				AA29039A35898BCCCFC7C008 /* ../../spatial/database.cpp in Sources */,
-				70A5D6464AA4E4C46B2EAA61 /* ../../spatial/companion_bridge.cpp in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXSourcesBuildPhase section */
-
-/* Begin XCBuildConfiguration section */
-		639A7CA24D39909E713B47F7 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CODE_SIGN_STYLE = Automatic;
-				COMPRESS_PNG_FILES = NO;
-				DEVELOPMENT_TEAM = 3NB599F7Z9;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/Vendor",
-				);
-				GCC_OPTIMIZATION_LEVEL = s;
-				GENERATE_INFOPLIST_FILE = NO;
-				HEADER_SEARCH_PATHS = (
-					"$(SRCROOT)/../../perception/src",
-					"$(SRCROOT)/../../spatial",
-					"$(SRCROOT)/Vendor/include",
-					"$(SRCROOT)/Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers",
-				);
-				INFOPLIST_FILE = BlindNavigator/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-					"-lc++",
-					"-framework",
-					Accelerate,
-					"-framework",
-					CoreML,
-					"-framework",
-					CoreMedia,
-					"-framework",
-					AVFoundation,
-					"-framework",
-					CoreVideo,
-					"-framework",
-					CoreImage,
-					"-framework",
-					ImageIO,
-					"-framework",
-					QuartzCore,
-					"-framework",
-					Security,
-					"-framework",
-					SystemConfiguration,
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				STRIP_PNG_TEXT = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		7082CC0B6FC1282FCEABD07A /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CODE_SIGN_STYLE = Automatic;
-				COMPRESS_PNG_FILES = NO;
-				DEVELOPMENT_TEAM = 3NB599F7Z9;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/Vendor",
-				);
-				GCC_OPTIMIZATION_LEVEL = 0;
-				GENERATE_INFOPLIST_FILE = NO;
-				HEADER_SEARCH_PATHS = (
-					"$(SRCROOT)/../../perception/src",
-					"$(SRCROOT)/../../spatial",
-					"$(SRCROOT)/Vendor/include",
-					"$(SRCROOT)/Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers",
-				);
-				INFOPLIST_FILE = BlindNavigator/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-					"-lc++",
-					"-framework",
-					Accelerate,
-					"-framework",
-					CoreML,
-					"-framework",
-					CoreMedia,
-					"-framework",
-					AVFoundation,
-					"-framework",
-					CoreVideo,
-					"-framework",
-					CoreImage,
-					"-framework",
-					ImageIO,
-					"-framework",
-					QuartzCore,
-					"-framework",
-					Security,
-					"-framework",
-					SystemConfiguration,
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				STRIP_PNG_TEXT = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		89E1FD6268CC0F221A2BE178 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-			};
-			name = Debug;
-		};
-		E6DE6C99132752C914FEF632 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-			};
-			name = Release;
-		};
-/* End XCBuildConfiguration section */
-
-/* Begin XCConfigurationList section */
-		862894B703A6DEDF96A9DD6C /* Build configuration list for PBXProject "BlindNavigator" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				89E1FD6268CC0F221A2BE178 /* Debug */,
-				E6DE6C99132752C914FEF632 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		C57128001CE614BF8549D6BB /* Build configuration list for PBXNativeTarget "BlindNavigator" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				7082CC0B6FC1282FCEABD07A /* Debug */,
-				639A7CA24D39909E713B47F7 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-/* End XCConfigurationList section */
-	};
-	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
-}
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+2D1BF069932B0EE2B1973528 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/BlindNavigatorApp.swift"; sourceTree = "<group>"; };
+80CB4F07DF4637F3AE4D6D32 = { isa = PBXBuildFile; fileRef = 2D1BF069932B0EE2B1973528; };
+7CA770F4287419A464D48C63 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/Feedback.swift"; sourceTree = "<group>"; };
+50FACF58241485B39A4DAD4E = { isa = PBXBuildFile; fileRef = 7CA770F4287419A464D48C63; };
+677ED985D9B79AE9140CAE5F = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/Narration.swift"; sourceTree = "<group>"; };
+2CD120095CFE7001C8921C51 = { isa = PBXBuildFile; fileRef = 677ED985D9B79AE9140CAE5F; };
+66CA3986BEAF454A61579BC5 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/NavigationMemory.swift"; sourceTree = "<group>"; };
+17695A4B61833029467B368E = { isa = PBXBuildFile; fileRef = 66CA3986BEAF454A61579BC5; };
+F717851F92537C847DB98D62 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/NavigatorModel.swift"; sourceTree = "<group>"; };
+6F4493B2570E593506B8AB58 = { isa = PBXBuildFile; fileRef = F717851F92537C847DB98D62; };
+37243FDDA41442B8036648AE = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/ObjectNames.swift"; sourceTree = "<group>"; };
+1B09D53C799B80DFBB0526FD = { isa = PBXBuildFile; fileRef = 37243FDDA41442B8036648AE; };
+05532686A9D11C4F2908288E = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/Screens.swift"; sourceTree = "<group>"; };
+579D19F23B223AA378D8D299 = { isa = PBXBuildFile; fileRef = 05532686A9D11C4F2908288E; };
+576D43317AB0D64E5FB40895 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlindNavigator/App/SiriIntents.swift"; sourceTree = "<group>"; };
+31F30562EA9E3969BB8E30CC = { isa = PBXBuildFile; fileRef = 576D43317AB0D64E5FB40895; };
+B04D85262D2FE4BC9B9DCAE7 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "BlindNavigator/Backend/MobilePipeline.cpp"; sourceTree = "<group>"; };
+404DA911DDDEAA493F8CEF67 = { isa = PBXBuildFile; fileRef = B04D85262D2FE4BC9B9DCAE7; };
+54098485CCF21D7C19E39B0D = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "BlindNavigator/Backend/MobilePipeline.hpp"; sourceTree = "<group>"; };
+18D6BD99D2F3E222FAADE326 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "BlindNavigator/Backend/NavigatorBackend.cpp"; sourceTree = "<group>"; };
+0300CD04435650B3B963A0E1 = { isa = PBXBuildFile; fileRef = 18D6BD99D2F3E222FAADE326; };
+D2B509E06ABF68C5DE678A3E = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "BlindNavigator/Backend/NavigatorBackend.hpp"; sourceTree = "<group>"; };
+B7A698DC4691C2133551F68C = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "BlindNavigator/Backend/PersonalRecognition.cpp"; sourceTree = "<group>"; };
+6F7497A3303D6A7F3737281E = { isa = PBXBuildFile; fileRef = B7A698DC4691C2133551F68C; };
+A2FBF297CEAB4F83F54B9404 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "BlindNavigator/Backend/PersonalRecognition.hpp"; sourceTree = "<group>"; };
+2D1D56E8DF2690295B582A6A = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h"; sourceTree = "<group>"; };
+7D661CB9721BA1126A8EC4AC = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BlindNavigator/Bridge/NavigatorBridge.h"; sourceTree = "<group>"; };
+0BA9F14676C476EC06E5360E = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "BlindNavigator/Bridge/NavigatorBridge.mm"; sourceTree = "<group>"; };
+9E1926D5566E1EE39996618F = { isa = PBXBuildFile; fileRef = 0BA9F14676C476EC06E5360E; };
+17F070524381140BF1663B68 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "../../perception/src/preprocess.cpp"; sourceTree = "<group>"; };
+CFAFCBFA855EC88E7392D59B = { isa = PBXBuildFile; fileRef = 17F070524381140BF1663B68; };
+34156AB9178D39D9791338E4 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "../../perception/src/detector.cpp"; sourceTree = "<group>"; };
+A10AE3EB2B2B4A8BB090CB54 = { isa = PBXBuildFile; fileRef = 34156AB9178D39D9791338E4; };
+5D17045BDDC8DEC0BDBCD3C0 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "../../spatial/spatial.cpp"; sourceTree = "<group>"; };
+FA49BA603E16346F10C8EE4E = { isa = PBXBuildFile; fileRef = 5D17045BDDC8DEC0BDBCD3C0; };
+16B8FC004CD011CD08453A75 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "../../spatial/database.cpp"; sourceTree = "<group>"; };
+AA29039A35898BCCCFC7C008 = { isa = PBXBuildFile; fileRef = 16B8FC004CD011CD08453A75; };
+2BA7E3FBCEC24DD321FB48C0 = { isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "../../spatial/companion_bridge.cpp"; sourceTree = "<group>"; };
+70A5D6464AA4E4C46B2EAA61 = { isa = PBXBuildFile; fileRef = 2BA7E3FBCEC24DD321FB48C0; };
+5BCFB5A1953C51888ECE7A11 = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/yoloe-26n-seg.onnx"; sourceTree = "<group>"; };
+7372DAB0F6248AD37B0640DD = { isa = PBXBuildFile; fileRef = 5BCFB5A1953C51888ECE7A11; };
+6585754D11150E19257B4E46 = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/yoloe-26n-seg.manifest.json"; sourceTree = "<group>"; };
+220F1CB5AE897123F7B8265D = { isa = PBXBuildFile; fileRef = 6585754D11150E19257B4E46; };
+F0601DA5171203CC22C6BC00 = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/personal_encoder.onnx"; sourceTree = "<group>"; };
+8472BB9112347AA8C9470B1B = { isa = PBXBuildFile; fileRef = F0601DA5171203CC22C6BC00; };
+D8A7223BE9A51A2625AB3F5F = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/personal_encoder.manifest.json"; sourceTree = "<group>"; };
+DF76ECE45487031D5FECF81A = { isa = PBXBuildFile; fileRef = D8A7223BE9A51A2625AB3F5F; };
+D97D1E6D740D9CEE1ED5D14C = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/original.png"; sourceTree = "<group>"; };
+E3083B237823E906E9C33236 = { isa = PBXBuildFile; fileRef = D97D1E6D740D9CEE1ED5D14C; };
+745F7CE19C2652979367DA36 = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/schema.sql"; sourceTree = "<group>"; };
+032FF4773C367D79BF32D422 = { isa = PBXBuildFile; fileRef = 745F7CE19C2652979367DA36; };
+20A4AC858F313D2613B60E42 = { isa = PBXFileReference; lastKnownFileType = file; path = "BlindNavigator/Resources/ThirdPartyNotices.txt"; sourceTree = "<group>"; };
+7D3450CD0A7D14F273D30C97 = { isa = PBXBuildFile; fileRef = 20A4AC858F313D2613B60E42; };
+B19BA0E87F402338FD47F45E = { isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Vendor/onnxruntime.xcframework"; sourceTree = "<group>"; };
+1F472C3BA8CB269C776A24FF = { isa = PBXBuildFile; fileRef = B19BA0E87F402338FD47F45E; };
+AA18C154EC2F52BE6BDD4EBB = { isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Vendor/opencv2.xcframework"; sourceTree = "<group>"; };
+ADE228B90671CD67A689E1C7 = { isa = PBXBuildFile; fileRef = AA18C154EC2F52BE6BDD4EBB; };
+38A007151ABE87CC01A5B6E9 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = BlindNavigator.app; sourceTree = BUILT_PRODUCTS_DIR; };
+64292B1C2B2E13EAD8788FC8 = { isa = PBXGroup; children = (2D1BF069932B0EE2B1973528,7CA770F4287419A464D48C63,677ED985D9B79AE9140CAE5F,66CA3986BEAF454A61579BC5,F717851F92537C847DB98D62,37243FDDA41442B8036648AE,05532686A9D11C4F2908288E,576D43317AB0D64E5FB40895,B04D85262D2FE4BC9B9DCAE7,54098485CCF21D7C19E39B0D,18D6BD99D2F3E222FAADE326,D2B509E06ABF68C5DE678A3E,B7A698DC4691C2133551F68C,A2FBF297CEAB4F83F54B9404,2D1D56E8DF2690295B582A6A,7D661CB9721BA1126A8EC4AC,0BA9F14676C476EC06E5360E,17F070524381140BF1663B68,34156AB9178D39D9791338E4,5D17045BDDC8DEC0BDBCD3C0,16B8FC004CD011CD08453A75,2BA7E3FBCEC24DD321FB48C0,5BCFB5A1953C51888ECE7A11,6585754D11150E19257B4E46,F0601DA5171203CC22C6BC00,D8A7223BE9A51A2625AB3F5F,D97D1E6D740D9CEE1ED5D14C,745F7CE19C2652979367DA36,20A4AC858F313D2613B60E42,B19BA0E87F402338FD47F45E,AA18C154EC2F52BE6BDD4EBB,38A007151ABE87CC01A5B6E9); sourceTree = "<group>"; };
+BCE16DD0260827ECF338C787 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (80CB4F07DF4637F3AE4D6D32,50FACF58241485B39A4DAD4E,2CD120095CFE7001C8921C51,17695A4B61833029467B368E,6F4493B2570E593506B8AB58,1B09D53C799B80DFBB0526FD,579D19F23B223AA378D8D299,31F30562EA9E3969BB8E30CC,404DA911DDDEAA493F8CEF67,0300CD04435650B3B963A0E1,6F7497A3303D6A7F3737281E,9E1926D5566E1EE39996618F,CFAFCBFA855EC88E7392D59B,A10AE3EB2B2B4A8BB090CB54,FA49BA603E16346F10C8EE4E,AA29039A35898BCCCFC7C008,70A5D6464AA4E4C46B2EAA61); runOnlyForDeploymentPostprocessing = 0; };
+7561BFB015D8F536760CB671 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (1F472C3BA8CB269C776A24FF,ADE228B90671CD67A689E1C7); runOnlyForDeploymentPostprocessing = 0; };
+0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (7372DAB0F6248AD37B0640DD,220F1CB5AE897123F7B8265D,8472BB9112347AA8C9470B1B,DF76ECE45487031D5FECF81A,E3083B237823E906E9C33236,032FF4773C367D79BF32D422,7D3450CD0A7D14F273D30C97); runOnlyForDeploymentPostprocessing = 0; };
+7082CC0B6FC1282FCEABD07A = { isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos;IPHONEOS_DEPLOYMENT_TARGET = 17.0;SWIFT_VERSION = 5.0;CLANG_CXX_LANGUAGE_STANDARD = "c++20";CLANG_ENABLE_MODULES = YES;CLANG_ENABLE_OBJC_ARC = YES;PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;PRODUCT_NAME = "$(TARGET_NAME)";INFOPLIST_FILE = BlindNavigator/Info.plist;GENERATE_INFOPLIST_FILE = NO;SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";TARGETED_DEVICE_FAMILY = "1,2";CODE_SIGN_STYLE = Automatic;SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";SUPPORTS_MACCATALYST = NO;ENABLE_USER_SCRIPT_SANDBOXING = YES;COMPRESS_PNG_FILES = NO;STRIP_PNG_TEXT = NO;HEADER_SEARCH_PATHS = ("$(SRCROOT)/../../perception/src", "$(SRCROOT)/../../spatial", "$(SRCROOT)/Vendor/include", "$(SRCROOT)/Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers");FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vendor");OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3", "-lc++", "-framework", "Accelerate", "-framework", "CoreML", "-framework", "CoreMedia", "-framework", "AVFoundation", "-framework", "CoreVideo", "-framework", "CoreImage", "-framework", "ImageIO", "-framework", "QuartzCore", "-framework", "Security", "-framework", "SystemConfiguration");SWIFT_OPTIMIZATION_LEVEL = "-Onone";GCC_OPTIMIZATION_LEVEL = 0;}; };
+89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+639A7CA24D39909E713B47F7 = { isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos;IPHONEOS_DEPLOYMENT_TARGET = 17.0;SWIFT_VERSION = 5.0;CLANG_CXX_LANGUAGE_STANDARD = "c++20";CLANG_ENABLE_MODULES = YES;CLANG_ENABLE_OBJC_ARC = YES;PRODUCT_BUNDLE_IDENTIFIER = org.sigaida.BlindNavigator;PRODUCT_NAME = "$(TARGET_NAME)";INFOPLIST_FILE = BlindNavigator/Info.plist;GENERATE_INFOPLIST_FILE = NO;SWIFT_OBJC_BRIDGING_HEADER = "BlindNavigator/Bridge/BlindNavigator-Bridging-Header.h";TARGETED_DEVICE_FAMILY = "1,2";CODE_SIGN_STYLE = Automatic;SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";SUPPORTS_MACCATALYST = NO;ENABLE_USER_SCRIPT_SANDBOXING = YES;COMPRESS_PNG_FILES = NO;STRIP_PNG_TEXT = NO;HEADER_SEARCH_PATHS = ("$(SRCROOT)/../../perception/src", "$(SRCROOT)/../../spatial", "$(SRCROOT)/Vendor/include", "$(SRCROOT)/Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers");FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vendor");OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3", "-lc++", "-framework", "Accelerate", "-framework", "CoreML", "-framework", "CoreMedia", "-framework", "AVFoundation", "-framework", "CoreVideo", "-framework", "CoreImage", "-framework", "ImageIO", "-framework", "QuartzCore", "-framework", "Security", "-framework", "SystemConfiguration");SWIFT_OPTIMIZATION_LEVEL = "-O";GCC_OPTIMIZATION_LEVEL = s;}; };
+E6DE6C99132752C914FEF632 = { isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
+C57128001CE614BF8549D6BB = { isa = XCConfigurationList; buildConfigurations = (7082CC0B6FC1282FCEABD07A,639A7CA24D39909E713B47F7); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+862894B703A6DEDF96A9DD6C = { isa = XCConfigurationList; buildConfigurations = (89E1FD6268CC0F221A2BE178,E6DE6C99132752C914FEF632); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+0E8A3AD980EC179856012B7E = { isa = PBXNativeTarget; buildConfigurationList = C57128001CE614BF8549D6BB; buildPhases = (BCE16DD0260827ECF338C787,7561BFB015D8F536760CB671,0189424A5A60FED329FA868E); buildRules = (); dependencies = (); name = BlindNavigator; productName = BlindNavigator; productReference = 38A007151ABE87CC01A5B6E9; productType = "com.apple.product-type.application"; };
+98F54143AB4E86B28C3AFEE0 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; }; buildConfigurationList = 862894B703A6DEDF96A9DD6C; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base); mainGroup = 64292B1C2B2E13EAD8788FC8; projectDirPath = ""; projectRoot = ""; targets = (0E8A3AD980EC179856012B7E); };
+}; rootObject = 98F54143AB4E86B28C3AFEE0; }

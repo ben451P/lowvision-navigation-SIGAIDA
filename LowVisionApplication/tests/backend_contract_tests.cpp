@@ -35,6 +35,7 @@ int main() {
     bad = f; bad.intrinsics[0] = std::numeric_limits<float>::infinity(); invalid(bad);
     bad = f; bad.cameraToWorld[0] = std::numeric_limits<float>::quiet_NaN(); invalid(bad);
     bad = f; bad.sessionID = ""; invalid(bad);
-    assert(backend.process(f, "").status == navigator::Status::invalidFrame);
+    // An empty target now requests a scene description: a valid frame, but these models are not loaded.
+    assert(backend.process(f, "").status == navigator::Status::unavailable);
     std::cout << "Backend contract tests passed (valid padded NV12, optional depth, malformed inputs, no fabricated guidance).\n";
 }

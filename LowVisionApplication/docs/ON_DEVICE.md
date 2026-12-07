@@ -441,3 +441,77 @@ Tests cover far-first ranking, next-area selection, arrival timeout, exhausted a
 retry/reset, aligned fallback, restoration deadlines, success cancellation and prevention
 of repeated automatic resets. Seven native CTests, Swift navigation/feedback tests and
 Release iphoneos compilation pass. Hardware relocalization remains an iPad check.
+
+## Accessibility, Siri and speech (branch `accessibility/blind-friendly`, December 7)
+
+Swift UI layer only. The detector, personal recognition, hazard rules, spatial memory and
+navigation logic are unchanged, and no native (C++/Objective-C++) file was edited.
+
+- **Main screen:** guidance, the object to find and one large Start/Stop button come first,
+  so VoiceOver reaches them in three swipes. Contextual actions (repeat, try next area,
+  save a view, skip alignment) appear below only when they apply. Personal items, places
+  and memory, speech settings, Siri help and testing/diagnostics moved one level down.
+  Text uses Dynamic Type styles; the Start/Stop fills keep white text above 7:1 contrast.
+- **VoiceOver:** Magic Tap (two-finger double-tap) starts or stops finding; rows read as
+  one element with a selected state; headings, labels and hints were added. Choosing an
+  object is a searchable list (personal items first) instead of a picker.
+- **Siri and Shortcuts (App Intents, `SiriIntents.swift`):** "Find \<object\> with Blind
+  Navigator", "Start", "Stop", "What does Blind Navigator see?". Objects are the bundled
+  manifest's categories plus enrolled personal names, cached in UserDefaults so Siri never
+  loads the models. Requests wait until the models are ready and the app is active. No Siri
+  entitlement is used, so free provisioning works; the actions are also available to the
+  Action button and Shortcuts.
+- **Speech:** speaking speed (five steps), meters or feet (locale default; whole feet,
+  wording only), Test voice, and a voice-prompt audio session that lowers other audio while
+  guidance plays and restores it afterwards. Enrollment results are always spoken.
+- **Proximity cues:** while the target is in view, a short tone and/or vibration repeats
+  faster as distance shrinks (0.15–1.2 s; constant 0.8 s without depth). The tone is panned
+  using the same left/ahead/right thirds as the spoken guidance and is higher when ahead.
+  A hazard silences it for 2 s. Off restores one cue per announcement.
+- **Session behavior:** the screen no longer auto-locks while finding. Only moving to the
+  background stops the camera; Siri, Control Center and notifications (inactive) no longer
+  end a search. Settings and the last chosen object persist across launches.
+
+Validation: Debug iphoneos build with the App Intents metadata (4 intents, 4 App Shortcuts,
+1 entity) and zero warnings; Swift feedback/units/proximity, navigation-memory and new
+object-name tests pass. The app launched on an iPhone 15 Pro Max and the main screen was
+inspected by screenshot. Not yet tested on hardware: Siri phrase recognition, VoiceOver
+reading order, proximity tone panning and timing, audio ducking, and Action button setup.
+
+### Describe mode, shorter speech and automatic memory (December 7, later)
+
+This change edits native code, unlike the accessibility pass above.
+
+- **Why a target was needed:** it never was for detection. The detector already scores
+  all loaded categories in every frame; `MobilePipeline` returned only the selected target
+  (plus hazards) and stored only that target's location. Personal items still need a
+  selection, because recognition compares crops against one item's saved views.
+- **Native:** `Result.scene` lists every detection at the existing 0.25 threshold with the
+  same left/ahead/right thirds and depth sampling as target guidance, nearest measured
+  first. An empty target with no personal item is now a valid "describe" request: hazards
+  keep priority, no target guidance is produced. Each object type with trustworthy depth
+  and confidence of at least 0.4 is stored automatically as `category:<name>` (latest
+  position per map, at most one write per type every 2 s). People and cars are never stored.
+  The frame-contract test's empty-target expectation changed from invalid to valid.
+- **Describe mode (default):** the app says what is in view without choosing anything.
+  An object type is spoken once it appears in two results, then again only if it changes
+  side or distance band (under 1.5 m, 1.5–3 m, farther) and 8 s have passed; up to two
+  types per phrase, straight ahead first. "Describe now" reads everything in view.
+  "Announce new objects" can be turned off to hear only hazards and on-request summaries.
+  Find mode keeps the existing target, route and proximity behavior.
+- **Speech:** one gate for all speech (`Narration.swift`). Routine phrases never interrupt
+  and need 1.2 s of silence after the previous one, or they are dropped rather than queued.
+  Only hazards and things the user asked for interrupt. Tracking problems and pauses are
+  spoken only if they last 2 s, and not again for 15 s; they no longer cut speech off
+  mid-sentence. Phrases are short ("Chair ahead, 2 meters.", "Caution, chair ahead.");
+  the screen keeps the detailed text.
+- **Siri:** "Describe my surroundings / What's in front of me with Blind Navigator".
+  Pending Siri requests also retry when UIKit reports the app active.
+
+Validation: native pipeline tests (new: scene order, directions, distances, automatic
+memory rules and throttling, no-depth behavior, hazard priority while describing, clearing)
+pass, also under AddressSanitizer/UBSan, compiled on the Mac with SQLite only. The
+backend/model CTests need host OpenCV and ONNX Runtime and were not run here. Swift
+speech/narration, navigation and name tests pass; the Debug iPhone build has no warnings
+in changed files. On the iPhone 15 Pro Max, Describe mode started from the
+`--start-describing` launch argument; live detections and speech were not yet observed.

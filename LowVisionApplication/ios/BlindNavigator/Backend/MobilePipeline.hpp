@@ -27,6 +27,8 @@ class MobilePipeline {
   private:
     Result processImpl(const Frame &, const std::vector<Observation> &,
                        const std::vector<std::string> &, const std::string &, int, const std::string &);
+    void rememberSceneObject(const Frame &, const std::string &category, double confidence,
+                             const double *point);
     void *store = nullptr;
     std::string session;
     bool persistent = false;

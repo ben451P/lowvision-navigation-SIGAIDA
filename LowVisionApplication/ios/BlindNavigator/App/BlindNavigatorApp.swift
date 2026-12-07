@@ -6,168 +6,285 @@ struct BlindNavigatorApp: App {
     var body: some Scene { WindowGroup { NavigatorView() } }
 }
 
+/// High-contrast fills for the main button: white text on these is above 7:1 contrast.
+let startFill = Color(red: 0.0, green: 0.39, blue: 0.0)
+let stopFill = Color(red: 0.62, green: 0.0, blue: 0.0)
+
+enum Screen: Hashable {
+    case personalItems, places, feedback, voiceCommands, details
+}
+
+/// Main screen: guidance, the object to find, and one large Start/Stop button come first,
+/// so a VoiceOver user reaches them in three swipes. Everything else is one level down.
 struct NavigatorView: View {
-    @State private var clearPersonalConfirmation = false
-    @State private var clearSpatialConfirmation = false
-    @StateObject private var model = NavigatorModel()
+    @StateObject private var model = NavigatorModel.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var choosingObject = false
+
+    private var active: Bool { model.running || model.starting }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text("Team prototype — use for supervised demos only.")
-                    Toggle("Demo mode (simulated results)", isOn: $model.demoMode)
-                        .disabled(model.running || model.starting)
-                    Text(model.demoMode ? "Camera stays off. Results are scripted." : "Everything runs on this device. Hold the iPad upright in portrait orientation.")
-                        .font(.callout)
-                }
-                Section("On-device processing") {
-                    Text(model.backendReady ? "Models ready · \(model.supportedClasses.count) object categories" : "Models loading or unavailable")
-                    Text("Personal recognition works within the loaded detector categories. Items absent from the category picker require an expanded detector model.").font(.caption)
-                    Button("Test real model on sample photo") { model.testSamplePhoto() }
-                        .frame(minHeight: 44).disabled(!model.backendReady)
-                    TextField("Personal item name (optional)", text: $model.personalName)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Text("To save a personal item, enter its name, choose its category, start finding, then save 3–5 different views.")
-                        .font(.callout)
-                }.disabled(model.running || model.starting)
-                Section("Saved personal items") {
-                    if model.savedItems.isEmpty { Text("No personal items enrolled yet.") }
-                    ForEach(model.savedItems) { item in
-                        Button { model.selectItem(item) } label: {
-                            VStack(alignment: .leading) {
-                                Text(item.name + (model.personalName == item.name ? " · selected" : ""))
-                                Text("\(item.category) · \(item.views) saved views · \(item.negatives) lookalikes").font(.caption)
-                                if item.views == 0 { Text("Needs enrollment with the current model").font(.caption) }
-                            }
-                        }.disabled(model.running || model.starting)
-                    }
-                    Button("Find a category instead") { model.personalName = "" }
-                        .disabled(model.running || model.starting)
-                }
-                Section("Saved environment map") {
-                    Picker("Environment", selection: $model.selectedRoomID) {
-                        Text("New environment").tag("")
-                        ForEach(model.rooms) { room in Text(room.name).tag(room.id) }
-                    }.disabled(model.running || model.starting)
-                    if model.selectedRoomID.isEmpty {
-                        TextField("Environment name, e.g. Home", text: $model.roomName)
-                            .disabled(model.running || model.starting)
-                    }
-                    Text(model.memoryStatus).font(.callout)
-                    Button(model.savingRoom ? "Saving room…" : "Save environment map") { model.saveRoom() }
-                        .disabled(!model.running || model.demoMode || model.savingRoom)
-                    Button("Start a separate environment map") { model.newRoom() }
-                    Text("Saved maps restore automatically when possible. If alignment stalls, live finding restarts after 12 seconds. Saved memories remain intact.").font(.caption)
-                }
-                Section("World-coordinate navigation") {
-                    Text(model.doorStatus)
-                    Text(model.routeStatus).font(.callout)
-                    Stepper("Nearby range: \(Int(model.nearbyRange)) meters", value: $model.nearbyRange, in: 2...15, step: 1)
-                    Text("Head toward likely nearby object locations. Farther or unavailable areas are skipped. No separate surroundings scan is required; known walls and doors are handled in the background.").font(.caption)
-                }
-                Section("Clear saved memory") {
-                    Button("Clear personal items", role: .destructive) { clearPersonalConfirmation = true }
-                    Button("Clear spatial memory", role: .destructive) { clearSpatialConfirmation = true }
-                    Text("Personal clearing removes enrolled views, lookalikes and personal location history. Spatial clearing removes saved maps, walls, doors and all object locations; enrolled items remain.").font(.caption)
-                }.disabled(model.running || model.starting || model.savingRoom || model.clearingCache || !model.backendReady)
-                Section("Remembered locations") {
-                    if model.savedLocations.isEmpty { Text("Find an item with depth available to remember its location.") }
-                    ForEach(model.savedLocations) { location in
-                        Button { model.findRemembered(location) } label: {
-                            VStack(alignment: .leading) {
-                                Text(location.label + " · " + model.roomLabel(location.room))
-                                Text("Last seen \(location.seen.formatted(date: .abbreviated, time: .shortened))").font(.caption)
-                            }
-                        }.disabled(model.running || model.starting || !model.rooms.contains(where: { $0.id == location.room }))
-                    }
-                    Text("Newest sightings are listed first: start searching there. Locations are estimates, not proof an item is still there. General categories remember one candidate per map; personal items identify your specific belongings.").font(.caption)
-                }
-                Section("Find an object") {
-                    Picker("Object category", selection: $model.target) {
-                        ForEach(model.supportedClasses.isEmpty ? ["person"] : model.supportedClasses, id: \.self) { name in
-                            Text(name).tag(name)
-                        }
-                    }.disabled(model.running || model.starting)
-                    Button(model.running || model.starting ? "Stop" : "Start finding") {
-                        if model.running || model.starting { model.stop() } else { model.start() }
-                    }
-                    .font(.title2.bold())
-                    .frame(minHeight: 48)
-                    .accessibilityHint(model.running ? "Stops capture and feedback" : "Starts the selected mode")
-                    if model.needsSettings {
-                        Button("Open Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        }
-                    }
-                }
-                Section("Guidance") {
-                    Text(model.message).font(.title3).accessibilityIdentifier("guidance")
-                    if model.running && !model.demoMode, let map = model.targetMapToRestore {
-                        Button("Restore target's map: \(map.name)") { model.restoreTargetMap() }
-                            .disabled(model.savingRoom || model.clearingCache)
-                        Text("Separate saved maps have different coordinate origins. Restoring aligns the target before distance and doorway guidance can begin.").font(.caption)
-                    }
-                    if model.running && !model.demoMode {
-                        if model.waitingForRelocalization {
-                            Button("Skip alignment — resume live finding") { model.recoverLiveFinding() }
-                        } else {
-                            if model.tracking != "Tracking normal" {
-                                Button("Restart live tracking") { model.recoverLiveFinding() }
-                            }
-                            Button("Not here — try next area") { model.tryNextArea() }
-                            Button("Retry nearby areas") { model.retryNearbyAreas() }
-                        }
-                    }
-                    Button("Repeat guidance") { model.repeatGuidance() }.frame(minHeight: 44)
-                    if model.demoMode && model.running {
-                        Button("Next demo step") { model.nextDemoStep() }.frame(minHeight: 44)
-                    }
-                }
-                Section("Feedback") {
-                    Toggle("Spoken guidance", isOn: $model.speechEnabled)
-                    if model.supportsHaptics {
-                        Toggle("Vibration", isOn: $model.hapticsEnabled)
-                    } else {
-                        Text("This iPad does not support vibration. Use sound cues or spoken guidance instead.")
-                            .font(.callout)
-                    }
-                    Toggle("Sound cues", isOn: $model.soundCuesEnabled)
-                    Button("Test feedback cue") { model.testFeedbackCue() }
-                        .disabled(!model.soundCuesEnabled && (!model.supportsHaptics || !model.hapticsEnabled))
-                    Text("One short cue signals a target; three signal a hazard. Routine speech finishes before updating. Repeat guidance reads the full message.")
-                        .font(.callout)
-                }
-                if !model.demoMode && model.running {
-                    if !model.personalName.isEmpty {
-                        Button("Save enrollment view") { model.enrollView() }.frame(minHeight: 44)
-                        Button("Save lookalike (not mine)") { model.enrollView(negative: true) }.frame(minHeight: 44)
-                    }
-                    Section("Camera preview") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    guidanceCard
+                    modeChoice
+                    if model.mode == .find { objectButton }
+                    startStopButton
+                    sessionActions
+                    if model.running && !model.demoMode && model.showCameraPreview {
                         CameraPreview(session: model.session)
-                            .frame(height: 200)
+                            .frame(height: 220)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
                             .accessibilityHidden(true)
                     }
+                    moreSection
+                    Text("Team prototype — use for supervised demos only.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Section("Session details") {
-                    Text(model.tracking)
-                    Text(model.diagnostics).font(.system(.caption, design: .monospaced))
-                }
+                .padding()
             }
             .navigationTitle("Blind Navigator")
-            .confirmationDialog("Delete all personal items and their location history?", isPresented: $clearPersonalConfirmation, titleVisibility: .visible) {
-                Button("Clear personal items", role: .destructive) { model.clearMemory(personal: true) }
-            }
-            .confirmationDialog("Delete all saved maps, walls, doors and object locations?", isPresented: $clearSpatialConfirmation, titleVisibility: .visible) {
-                Button("Clear spatial memory", role: .destructive) { model.clearMemory(personal: false) }
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if (phase != .active && model.running) || (phase == .background && model.starting) {
-                    model.stop(reason: "Session paused. Start again to resume.")
+            .navigationDestination(for: Screen.self) { screen in
+                switch screen {
+                case .personalItems: PersonalItemsScreen(model: model)
+                case .places: PlacesScreen(model: model)
+                case .feedback: FeedbackScreen(model: model)
+                case .voiceCommands: VoiceCommandsScreen()
+                case .details: DetailsScreen(model: model)
                 }
             }
+            .sheet(isPresented: $choosingObject) { ObjectPickerView(model: model) }
         }
+        // VoiceOver Magic Tap (two-finger double-tap) starts or stops finding from anywhere.
+        .accessibilityAction(.magicTap) { model.toggleFinding() }
+        .onChange(of: scenePhase) { _, phase in
+            // Only leaving the app stops the camera. Siri, Control Center (e.g. the flashlight)
+            // and notifications make the app briefly inactive and should not end a search.
+            if phase == .background && active {
+                model.stop(reason: "Session paused. Start again to resume.")
+            }
+            if phase == .active { model.sceneBecameActive() }
+        }
+    }
+
+    private var guidanceCard: some View {
+        Button { model.repeatGuidance() } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.demoMode {
+                    Text("Demo mode: results are simulated")
+                        .font(.headline)
+                        .foregroundStyle(stopFill)
+                }
+                Text(model.displayMessage)
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(model.statusLine)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel((model.demoMode ? "Demo mode, results are simulated. " : "")
+                            + model.displayMessage + " " + model.statusLine)
+        .accessibilityHint("Double-tap to hear the guidance again.")
+        .accessibilityIdentifier("guidance")
+    }
+
+    /// Two large choices instead of a small segmented control.
+    private var modeChoice: some View {
+        HStack(spacing: 12) {
+            modeButton(.describe, title: "Describe", detail: "What's around me", systemImage: "eye")
+            modeButton(.find, title: "Find", detail: "One object", systemImage: "scope")
+        }
+        .disabled(active)
+    }
+
+    private func modeButton(_ mode: NavigatorMode, title: String, detail: String, systemImage: String) -> some View {
+        let selected = model.mode == mode
+        return Button { model.mode = mode } label: {
+            VStack(spacing: 4) {
+                Image(systemName: systemImage).font(.title2.bold())
+                Text(title).font(.title3.bold())
+                Text(detail).font(.footnote)
+            }
+            .multilineTextAlignment(.center)
+            .foregroundStyle(selected ? Color(.systemBackground) : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 88)
+            .background(RoundedRectangle(cornerRadius: 16).fill(selected ? Color.primary : Color(.secondarySystemBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.6), lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(mode == .describe ? "Describe what's around me" : "Find one object")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(active ? "Stop first to change mode." : "")
+    }
+
+    private var objectButton: some View {
+        Button { choosingObject = true } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Object to find")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(model.targetTitle)
+                        .font(.title3.bold())
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.title3.bold())
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .padding(.horizontal)
+            .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.6), lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(active)
+        .accessibilityLabel("Object to find: \(model.targetTitle)")
+        .accessibilityHint(active ? "Stop finding to choose a different object." : "Double-tap to choose a different object.")
+        .accessibilityIdentifier("objectToFind")
+    }
+
+    private var startStopButton: some View {
+        let describing = model.mode == .describe
+        let title = active ? "Stop" : describing ? "Start describing" : "Start finding"
+        return Button { model.toggleFinding() } label: {
+            Label(title, systemImage: active ? "stop.fill" : "play.fill")
+                .font(.title.bold())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 88)
+                .background(RoundedRectangle(cornerRadius: 20).fill(active ? stopFill : startFill))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.clearingCache)
+        .accessibilityLabel(active ? "Stop"
+                            : describing ? "Start describing what's around me" : "Start finding \(model.targetTitle)")
+        .accessibilityHint(active ? "Stops the camera, speech and cues."
+                           : "Starts the camera. Hold the device upright and turn slowly. A two-finger double-tap also starts or stops.")
+        .accessibilityIdentifier("startStop")
+    }
+
+    @ViewBuilder private var sessionActions: some View {
+        let finding = model.mode == .find
+        VStack(alignment: .leading, spacing: 12) {
+            ActionButton(title: finding || !model.running ? "Repeat guidance" : "Describe now",
+                         systemImage: "speaker.wave.2.fill") { model.repeatGuidance() }
+                .accessibilityHint(finding || !model.running ? "" : "Says everything recognized in view.")
+            if model.needsSettings {
+                ActionButton(title: "Open Settings to allow the camera", systemImage: "gear") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
+            if model.running && !model.demoMode {
+                if model.waitingForRelocalization {
+                    ActionButton(title: "Skip map alignment", systemImage: "forward.fill") { model.recoverLiveFinding() }
+                } else if model.trackingTrouble {
+                    ActionButton(title: "Restart tracking", systemImage: "arrow.clockwise") { model.recoverLiveFinding() }
+                }
+            }
+            if finding && model.running && !model.demoMode {
+                if let map = model.targetMapToRestore {
+                    ActionButton(title: "Restore saved map: \(map.name)", systemImage: "map") { model.restoreTargetMap() }
+                        .disabled(model.savingRoom || model.clearingCache)
+                        .accessibilityHint("The object was last seen in that map. Restoring lines up its location before directions can start.")
+                }
+                if !model.waitingForRelocalization {
+                    ActionButton(title: "Not here, try next place", systemImage: "arrow.right.circle") { model.tryNextArea() }
+                    ActionButton(title: "Retry nearby places", systemImage: "arrow.counterclockwise") { model.retryNearbyAreas() }
+                }
+                if !model.personalName.isEmpty {
+                    ActionButton(title: "Save a view of \(model.personalName)", systemImage: "camera") { model.enrollView() }
+                        .accessibilityHint("Saves what the camera sees now as a view of your item. Save 3 to 5 views from different sides.")
+                    ActionButton(title: "Save lookalike (not mine)", systemImage: "camera.badge.ellipsis") { model.enrollView(negative: true) }
+                        .accessibilityHint("Teaches the app that the similar object in view is not your item.")
+                }
+            }
+            if model.demoMode && model.running {
+                ActionButton(title: "Next demo step", systemImage: "forward") { model.nextDemoStep() }
+            }
+        }
+    }
+
+    private var moreSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("More")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 8)
+            MenuLink(title: "Personal items", detail: "\(model.savedItems.count) saved",
+                     systemImage: "tag", screen: .personalItems)
+            MenuLink(title: "Places and memory", detail: "Saved maps and last-seen locations",
+                     systemImage: "map", screen: .places)
+            MenuLink(title: "Speech, sound and vibration", detail: "Voice speed, units and cues",
+                     systemImage: "speaker.wave.2", screen: .feedback)
+            MenuLink(title: "Siri and shortcuts", detail: "Voice commands and one-press start",
+                     systemImage: "mic", screen: .voiceCommands)
+            MenuLink(title: "Testing and details", detail: "Demo mode, sample photo and diagnostics",
+                     systemImage: "wrench.and.screwdriver", screen: .details)
+        }
+    }
+}
+
+/// Full-width, large-text secondary action with a high-contrast outline.
+struct ActionButton: View {
+    let title: String
+    let systemImage: String
+    var role: ButtonRole?
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        }
+        .buttonStyle(.bordered)
+        .tint(role == .destructive ? .red : .primary)
+        .controlSize(.large)
+    }
+}
+
+struct MenuLink: View {
+    let title: String
+    let detail: String
+    let systemImage: String
+    let screen: Screen
+
+    var body: some View {
+        NavigationLink(value: screen) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                    .frame(width: 32)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.title3.weight(.semibold))
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .padding(.horizontal)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }
 

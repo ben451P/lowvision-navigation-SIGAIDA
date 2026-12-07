@@ -26,9 +26,40 @@ struct SavedRoom: Codable, Identifiable {
     let map: Data
 }
 
+/// Saved accessibility and feedback preferences.
+private enum Pref {
+    static let speech = "pref.speechEnabled"
+    static let haptics = "pref.hapticsEnabled"
+    static let sound = "pref.soundCues"
+    static let proximity = "pref.proximityCues"
+    static let speed = "pref.speechSpeed"
+    static let unit = "pref.distanceUnit"
+    static let camera = "pref.cameraPreview"
+    static let target = "pref.target"
+    static let personal = "pref.personalName"
+    static let mode = "pref.mode"
+    static let autoDescribe = "pref.autoDescribe"
+}
+
+/// Describe: say what is in view, no target needed. Find: guide to one chosen object.
+enum NavigatorMode: String {
+    case describe, find
+}
+
 // ARSession callbacks and published state use the main queue. Only the synchronous
 // native pipeline runs on worker; at most one ARFrame is retained for processing.
 final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
+    private static var instance: NavigatorModel?
+    /// One model for the app and its Siri shortcuts. Creating it starts loading the models.
+    static var shared: NavigatorModel {
+        if let instance { return instance }
+        let model = NavigatorModel()
+        instance = model
+        return model
+    }
+    /// The model if the app is already running; shortcuts that only report state use this.
+    static var existing: NavigatorModel? { instance }
+
     @Published var world = WorldMemory()
     @Published var routeStatus = "Nearby finding is ready. Geometry is learned in the background."
     @Published var doorStatus = "No measured door in view."
@@ -64,20 +95,68 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
     @Published var backendReady = false
     @Published var supportedClasses: [String] = []
-    @Published var personalName = ""
+    @Published var personalName = "" { didSet { UserDefaults.standard.set(personalName, forKey: Pref.personal) } }
     @Published var demoMode = false
-    @Published var target = "person"
-    @Published var running = false
+    @Published var target = "person" { didSet { UserDefaults.standard.set(target, forKey: Pref.target) } }
+    // Finding is hands-free, so the screen must not auto-lock and stop the camera.
+    @Published var running = false { didSet { UIApplication.shared.isIdleTimerDisabled = running } }
     @Published var starting = false
-    @Published var message = "Choose an object, then start."
+    @Published var mode = NavigatorMode.describe {
+        didSet { UserDefaults.standard.set(mode.rawValue, forKey: Pref.mode) }
+    }
+    /// Describe mode speaks new objects by itself; off, it speaks only hazards and on request.
+    @Published var autoDescribe = true {
+        didSet { UserDefaults.standard.set(autoDescribe, forKey: Pref.autoDescribe) }
+    }
+    /// Objects in the latest result, nearest first.
+    @Published var scene: [SceneItem] = []
+    @Published var message = "Press Start to hear what is around you."
     @Published var tracking = "Stopped"
     @Published var diagnostics = "No frames captured"
     @Published var needsSettings = false
-    @Published var speechEnabled = true { didSet { feedback.speechEnabled = speechEnabled; if !speechEnabled { feedback.stop() } } }
-    @Published var hapticsEnabled = true { didSet { feedback.hapticsEnabled = hapticsEnabled } }
+    @Published var speechEnabled = true {
+        didSet {
+            feedback.speechEnabled = speechEnabled
+            if !speechEnabled { feedback.stop() }
+            UserDefaults.standard.set(speechEnabled, forKey: Pref.speech)
+        }
+    }
+    @Published var hapticsEnabled = true {
+        didSet { feedback.hapticsEnabled = hapticsEnabled; UserDefaults.standard.set(hapticsEnabled, forKey: Pref.haptics) }
+    }
     let supportsHaptics = Feedback.supportsHaptics
-    @Published var soundCuesEnabled = !Feedback.supportsHaptics { didSet { feedback.soundCuesEnabled = soundCuesEnabled } }
+    @Published var soundCuesEnabled = !Feedback.supportsHaptics {
+        didSet { feedback.soundCuesEnabled = soundCuesEnabled; UserDefaults.standard.set(soundCuesEnabled, forKey: Pref.sound) }
+    }
+    @Published var proximityEnabled = true {
+        didSet { feedback.proximityEnabled = proximityEnabled; UserDefaults.standard.set(proximityEnabled, forKey: Pref.proximity) }
+    }
+    @Published var speechSpeed = SpeechSpeed.normal {
+        didSet { feedback.speechRate = speechSpeed.rate; UserDefaults.standard.set(speechSpeed.rawValue, forKey: Pref.speed) }
+    }
+    @Published var distanceUnit = DistanceUnit.localeDefault {
+        didSet { feedback.distanceUnit = distanceUnit; UserDefaults.standard.set(distanceUnit.rawValue, forKey: Pref.unit) }
+    }
+    @Published var showCameraPreview = true {
+        didSet { UserDefaults.standard.set(showCameraPreview, forKey: Pref.camera) }
+    }
+    /// A Siri or shortcut request waiting for the models and an active, visible app.
+    private enum Request {
+        case describe, startLast, find(String)
+    }
+    private var pendingRequest: Request?
+    private var activeObserver: NSObjectProtocol?
+    private var restoredPersonalName: String?
+    private var narrator = SceneNarrator()
+    private var statusAnnouncer = StatusAnnouncer()
+    private var trackingStatusActive = false
+    private var abnormalSince: Double?
+    /// Tracking has been poor for several seconds: offer a restart.
+    @Published var trackingTrouble = false
+    /// The short spoken form of the current find-mode guidance, for Repeat.
+    private var spokenGuidance = ""
     func testFeedbackCue() { feedback.testCue() }
+    func testVoice() { feedback.say("This is how guidance will sound. Chair ahead, 2 meters.") }
     let session = ARSession()
     private let backend = NavigatorBridge()
     private var enrollNextFrame = 0
@@ -95,6 +174,33 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
 
     override init() {
         super.init()
+        // Property observers do not run during init, so apply saved preferences explicitly.
+        let defaults = UserDefaults.standard
+        if let value = defaults.object(forKey: Pref.speech) as? Bool { speechEnabled = value }
+        if let value = defaults.object(forKey: Pref.haptics) as? Bool { hapticsEnabled = value }
+        if let value = defaults.object(forKey: Pref.sound) as? Bool { soundCuesEnabled = value }
+        if let value = defaults.object(forKey: Pref.proximity) as? Bool { proximityEnabled = value }
+        if let value = defaults.object(forKey: Pref.speed) as? Int, let speed = SpeechSpeed(rawValue: value) { speechSpeed = speed }
+        if let value = defaults.string(forKey: Pref.unit), let unit = DistanceUnit(rawValue: value) { distanceUnit = unit }
+        if let value = defaults.object(forKey: Pref.camera) as? Bool { showCameraPreview = value }
+        if let value = defaults.string(forKey: Pref.mode), let saved = NavigatorMode(rawValue: value) { mode = saved }
+        if let value = defaults.object(forKey: Pref.autoDescribe) as? Bool { autoDescribe = value }
+        if let value = defaults.string(forKey: Pref.target), !value.isEmpty { target = value }
+        if let value = defaults.string(forKey: Pref.personal), !value.isEmpty {
+            personalName = value
+            restoredPersonalName = value
+        }
+        feedback.speechEnabled = speechEnabled
+        feedback.hapticsEnabled = hapticsEnabled
+        feedback.soundCuesEnabled = soundCuesEnabled
+        feedback.proximityEnabled = proximityEnabled
+        feedback.speechRate = speechSpeed.rate
+        feedback.distanceUnit = distanceUnit
+        // A Siri request can arrive while the app is still launching. SwiftUI's scene phase can
+        // read active before UIKit does, so also retry at the moment UIKit reports active.
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.runPendingRequest() }
         session.delegate = self
         session.delegateQueue = .main
         do {
@@ -151,7 +257,16 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 self.backendReady = ready
                 self.supportedClasses = classes
                 self.message = detail
-                if ready { self.refreshSavedState() }
+                // A remembered target from another model version may no longer exist.
+                if !classes.isEmpty && !classes.contains(self.target) { self.target = classes[0] }
+                if ready {
+                    self.refreshSavedState()
+                    // Teach Siri the object names, then run any request that launched the app.
+                    BlindNavigatorShortcuts.updateAppShortcutParameters()
+                    self.runPendingRequest()
+                    // Device check from Xcode or devicectl, like --self-test: start describing without a tap.
+                    if ProcessInfo.processInfo.arguments.contains("--start-describing") { self.requestDescribe() }
+                }
                 if ready && ProcessInfo.processInfo.arguments.contains("--self-test") { self.testSamplePhoto() }
             }
         }
@@ -219,7 +334,12 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         selectedRoomID = map.id
         start()
     }
-    private func routeGuidance(_ frame: ARFrame, nativeTarget: [NSNumber]) -> String? {
+    /// Guidance for the screen, and the short form that is spoken.
+    struct Guidance {
+        let display: String
+        let spoken: String
+    }
+    private func routeGuidance(_ frame: ARFrame, nativeTarget: [NSNumber]) -> Guidance {
         let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
         let identity = personal.isEmpty ? "category:" + canonicalCategory(target) : "personal:" + personal
         let aligned = nativeTarget.count == 3 ? MapPoint(x: nativeTarget[0].doubleValue,
@@ -235,11 +355,16 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 fallback: fallback, range: nearbyRange, now: ProcessInfo.processInfo.systemUptime)
             switch choice {
             case .noMemory:
-                return freshAfterRecovery ? "Searching nearby with the camera. Saved locations are kept, but their coordinates are not aligned yet." : "Searching nearby with the camera. No remembered area is available here yet."
+                return Guidance(display: freshAfterRecovery
+                                    ? "Searching with the camera. Saved locations are kept but not aligned yet."
+                                    : "Searching with the camera. No remembered location here yet.",
+                                spoken: "Searching.")
             case .notNearby:
-                return "It is probably not nearby. None of its remembered areas are within \(Int(nearbyRange)) meters. Continuing live search."
+                return Guidance(display: "Not remembered within \(Int(nearbyRange)) meters. Still searching with the camera.",
+                                spoken: "Not remembered nearby. Still searching.")
             case .exhausted:
-                return "It is probably not nearby. The remembered areas within \(Int(nearbyRange)) meters have been tried or are blocked. Continuing live search."
+                return Guidance(display: "Checked the remembered places within \(Int(nearbyRange)) meters. Still searching with the camera.",
+                                spoken: "Checked nearby places. Still searching.")
             case .area(let target, let next):
                 destination = target
                 alternative = next
@@ -248,8 +373,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             if case .blocked = decision { nearbySearch.skipCurrent(); worldNavigator.reset(); continue }
             break
         }
-        guard let destination else { return "Continuing live search nearby." }
-        let introduction = alternative ? "Trying the next likely nearby area. " : ""
+        guard let destination else { return Guidance(display: "Searching with the camera.", spoken: "Searching.") }
+        let next = alternative ? "Next likely place. " : ""
         func bearing(to point: MapPoint) -> String {
             let delta = SIMD3<Float>(Float(point.x - here.x), 0, Float(point.z - here.z))
             let camera = frame.camera.transform
@@ -257,33 +382,40 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             let forward = -simd_dot(delta, SIMD3(camera.columns.2.x, camera.columns.2.y, camera.columns.2.z))
             return forward < 0 ? "behind you" : abs(right) < 0.3 * max(forward, 0.1) ? "ahead" : right < 0 ? "to your left" : "to your right"
         }
-        let targetSummary = "Predicted object location \(bearing(to: destination)), \(String(format: "%.1f", here.distance(destination))) meters in a straight line. "
-        let waypoint: MapPoint
-        var prefix: String
-        var suffix = ""
+        func meters(_ value: Double) -> String { String(format: "%.1f", value) }
         switch decision {
-        case .blocked: return "No reachable remembered area is nearby. Continuing live search."
-        case .nearby: return introduction + "You are near a likely location. Checking for the object; trying another area if it is not found."
+        case .blocked:
+            return Guidance(display: "No reachable remembered place nearby. Still searching with the camera.",
+                            spoken: "No reachable place nearby. Still searching.")
+        case .nearby:
+            return Guidance(display: next + "You are near where it was last seen. Scan slowly; the next likely place is tried if it is not found.",
+                            spoken: next + "Near where it was seen. Scan slowly.")
         case .direct(let target):
-            waypoint = target
-            prefix = "Predicted object location"
-            suffix = " The object may have moved."
+            let distance = here.distance(target)
+            return Guidance(display: next + "Last seen \(bearing(to: target)), about \(meters(distance)) meters. It may have moved.",
+                            spoken: next + "Last seen \(bearing(to: target)), \(Phrase.distance(distance)).")
         case .doorway(let door, let crossing):
-            waypoint = door
-            prefix = targetSummary + (crossing ? "Through the doorway, if the opening is clear" : "Wall in the target direction. Doorway")
-            suffix = crossing ? " Check the opening before passing." : " Check that the door is open when you reach it."
+            let distance = here.distance(door)
+            let straightLine = "Last seen \(bearing(to: destination)), \(meters(here.distance(destination))) meters in a straight line. "
+            if crossing {
+                return Guidance(display: next + straightLine + "Go through the doorway \(bearing(to: door)), about \(meters(distance)) meters, if the opening is clear.",
+                                spoken: next + "Through the doorway \(bearing(to: door)), \(Phrase.distance(distance)). Check it is clear.")
+            }
+            return Guidance(display: next + straightLine + "A wall is in the way. Doorway \(bearing(to: door)), about \(meters(distance)) meters. Check that the door is open.",
+                            spoken: next + "Doorway \(bearing(to: door)), \(Phrase.distance(distance)).")
         }
-        return introduction + "\(prefix) \(bearing(to: waypoint)), about \(String(format: "%.1f", here.distance(waypoint))) meters." + suffix
     }
     func tryNextArea() {
         nearbySearch.skipCurrent()
         worldNavigator.reset()
-        message = "Trying the next likely nearby area."
+        message = "Trying the next likely place."
+        feedback.say("Trying the next place.")
     }
     func retryNearbyAreas() {
         nearbySearch.reset()
         worldNavigator.reset()
-        message = "Checking remembered nearby areas again."
+        message = "Checking remembered nearby places again."
+        feedback.say("Checking nearby places again.")
     }
     func recoverLiveFinding() {
         guard running, !demoMode else { return }
@@ -303,6 +435,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         nearbySearch.reset()
         worldNavigator.reset()
         motionWasNormal = false
+        abnormalSince = nil
+        trackingTrouble = false
         enrollNextFrame = 0
         worker.async { self.backend.resetMotion() }
         lastSubmitted = 0
@@ -318,7 +452,8 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         tracking = "Restarting live tracking"
         memoryStatus = "Map alignment was skipped. Live finding is restarting; saved memories are preserved."
         message = memoryStatus
-        feedback.pauseGuidance(message)
+        feedback.stopCues()
+        feedback.say("Restarting tracking.")
     }
 
     func clearMemory(personal: Bool) {
@@ -380,6 +515,112 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         if let category = supportedClasses.first(where: { canonicalCategory($0) == canonicalCategory(item.category) }) {
             target = category
         }
+        confirmSelection()
+    }
+    func canFind(_ item: SavedPersonalItem) -> Bool {
+        supportedClasses.contains { canonicalCategory($0) == canonicalCategory(item.category) }
+    }
+    func chooseCategory(_ category: String) {
+        guard !running, !starting else { return }
+        personalName = ""
+        target = category
+        confirmSelection()
+    }
+    /// Choosing an object switches to Find mode and shows the choice in the guidance card.
+    /// VoiceOver already reads the focused control, so the app speaks only without VoiceOver.
+    private func confirmSelection() {
+        mode = .find
+        message = "Ready to find \(targetTitle). Press Start."
+        if !UIAccessibility.isVoiceOverRunning { feedback.say("\(spokenTarget) selected.") }
+    }
+
+    /// The object being looked for, as people read it.
+    var targetTitle: String {
+        let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return personal.isEmpty ? ObjectNames.displayName(target) : "\(personal) (your \(target))"
+    }
+    /// The object being looked for, as people hear it: just the name.
+    private var spokenTarget: String {
+        let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return personal.isEmpty ? ObjectNames.displayName(target) : personal
+    }
+    /// The latest guidance in the chosen distance units.
+    var displayMessage: String { distanceUnit.apply(to: message) }
+    var statusLine: String {
+        if running {
+            let place = activeRoomName.isEmpty ? "" : " · " + activeRoomName
+            let activity = mode == .describe ? "Describing" : "Finding \(targetTitle)"
+            return (demoMode ? "Demo · " : "") + activity + " · " + tracking + place
+        }
+        if starting { return "Starting the camera" }
+        return backendReady ? "Stopped · \(supportedClasses.count) object types available" : "Loading on-device models"
+    }
+    /// What Siri reads back for "What does Blind Navigator see?".
+    var spokenStatus: String {
+        guard running || starting else { return "Blind Navigator is stopped." }
+        let prefix = demoMode ? "Demo mode. " : ""
+        if mode == .describe && !demoMode { return prefix + Phrase.summary(scene) }
+        return prefix + (spokenGuidance.isEmpty ? displayMessage : spokenGuidance)
+    }
+
+    func toggleFinding() {
+        if running || starting {
+            stop()
+            feedback.say("Stopped.")
+        } else {
+            start()
+        }
+    }
+
+    /// Siri, Shortcuts and the Action button ask here. `nil` starts the mode and object used
+    /// most recently. The camera starts once the models are ready and the app is visible.
+    func requestFind(id: String?) {
+        pendingRequest = id.map { .find($0) } ?? .startLast
+        runPendingRequest()
+    }
+    func requestDescribe() {
+        pendingRequest = .describe
+        runPendingRequest()
+    }
+    func sceneBecameActive() { runPendingRequest() }
+    private func runPendingRequest() {
+        guard let request = pendingRequest, backendReady,
+              UIApplication.shared.applicationState == .active else { return }
+        pendingRequest = nil
+        if running || starting { stop(reason: "Switching.") }
+        switch request {
+        case .describe:
+            mode = .describe
+        case .startLast:
+            break
+        case .find(let id):
+            guard select(findableID: id) else {
+                message = "That object is not available with the loaded model. Choose another object."
+                feedback.say("That object isn't available.")
+                return
+            }
+            mode = .find
+        }
+        start()
+    }
+    private func select(findableID id: String) -> Bool {
+        let personalPrefix = "personal:", categoryPrefix = "category:"
+        if id.hasPrefix(personalPrefix) {
+            let name = String(id.dropFirst(personalPrefix.count))
+            guard let category = savedItems.first(where: { $0.name == name })?.category
+                    ?? FindableCatalog.personal().first(where: { $0.name == name })?.category,
+                  let match = supportedClasses.first(where: { canonicalCategory($0) == canonicalCategory(category) })
+            else { return false }
+            personalName = name
+            target = match
+            return true
+        }
+        guard id.hasPrefix(categoryPrefix) else { return false }
+        let name = String(id.dropFirst(categoryPrefix.count))
+        guard let match = supportedClasses.first(where: { canonicalCategory($0) == canonicalCategory(name) }) else { return false }
+        personalName = ""
+        target = match
+        return true
     }
     private func canonicalCategory(_ value: String) -> String {
         switch value { case "water bottle": return "bottle"; case "dining table": return "table"; case "sofa": return "couch"; default: return value }
@@ -389,6 +630,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         personalName = location.personal
         if let category = supportedClasses.first(where: { canonicalCategory($0) == canonicalCategory(location.category) }) { target = category }
         if rooms.contains(where: { $0.id == location.room }) { selectedRoomID = location.room }
+        confirmSelection()
     }
     func newRoom() {
         stop()
@@ -420,6 +662,16 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                     self.savedItems = items
                     self.savedLocations = locations
                     self.refreshingSavedState = false
+                    // Drop a remembered personal name that was typed but never enrolled.
+                    if let restored = self.restoredPersonalName {
+                        self.restoredPersonalName = nil
+                        if self.personalName == restored && !items.contains(where: { $0.name == restored }) {
+                            self.personalName = ""
+                        }
+                    }
+                    if FindableCatalog.storePersonal(items.map { ($0.name, $0.category) }) {
+                        BlindNavigatorShortcuts.updateAppShortcutParameters()
+                    }
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -480,11 +732,18 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
 
     func start() {
         guard !running, !starting, !clearingCache else { return }
-        let selected = target.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !selected.isEmpty else { message = "Enter the object you want to find."; repeatGuidance(); return }
-        target = selected
+        if mode == .find {
+            let selected = target.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !selected.isEmpty else { message = "Choose an object to find."; feedback.say(message); return }
+            target = selected
+        }
         needsSettings = false
         generation = UUID()
+        narrator.reset()
+        statusAnnouncer.reset()
+        trackingStatusActive = false
+        scene = []
+        spokenGuidance = ""
         if demoMode {
             running = true
             demoStep = 0
@@ -496,11 +755,11 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         guard backendReady else { message = "On-device models are not ready. " + message; return }
         guard ARWorldTrackingConfiguration.isSupported else {
             message = "ARKit is unavailable here. Use Demo mode or a supported iPad or iPhone."
-            repeatGuidance()
+            feedback.say("Camera tracking is not available on this device.")
             return
         }
         if selectedRoomID.isEmpty && !creatingNewEnvironment {
-            if let map = targetMapToRestore { selectedRoomID = map.id }
+            if mode == .find, let map = targetMapToRestore { selectedRoomID = map.id }
             else if rooms.count == 1 { selectedRoomID = rooms[0].id }
         }
         starting = true
@@ -522,7 +781,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         starting = false
         needsSettings = true
         message = "Camera access is off. Enable Camera in Settings or use Demo mode."
-        repeatGuidance()
+        feedback.say("Camera access is off. Turn it on in Settings.")
     }
 
     private func startCamera(token: UUID) {
@@ -577,7 +836,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         running = true
         starting = false
         tracking = "Initializing"
-        message = "Move the device slowly to initialize tracking."
+        message = "Move the \(deviceWord) slowly to start tracking."
         session.run(config, options: [.resetTracking, .removeExistingAnchors])
         watchdog?.invalidate()
         watchdog = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -588,13 +847,40 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
             }
             if Date().timeIntervalSince(self.lastFrameAt) > 2 {
                 self.stop(reason: "Camera frames stopped. Start a new session.")
+                self.feedback.say("Camera stopped.")
             } else if Date().timeIntervalSince(self.lastResultAt) > 2,
                       self.tracking == "Tracking normal" {
+                // Stale guidance must not continue; say "Paused" only if it lasts.
                 self.message = "Guidance paused. Waiting for a fresh result."
-                self.feedback.pauseGuidance(self.message)
+                self.feedback.stopCues()
+                self.statusAnnouncer.update("Paused.", now: ProcessInfo.processInfo.systemUptime)
+                self.speakDueStatus()
             }
         }
-        repeatGuidance()
+        feedback.say(mode == .describe ? "Describing surroundings." : "Finding \(spokenTarget).")
+    }
+
+    private var deviceWord: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "phone" }
+
+    /// Speaks a lasting status (tracking trouble, pauses) when the app is quiet.
+    private func speakDueStatus() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let status = statusAnnouncer.due(now: now), feedback.say(status, priority: .routine) else { return }
+        statusAnnouncer.markSpoken(status, now: now)
+    }
+
+    private func trackingPhrase(_ state: ARCamera.TrackingState) -> String {
+        switch state {
+        case .normal: return ""
+        case .notAvailable: return "Tracking unavailable."
+        case .limited(let reason):
+            switch reason {
+            case .excessiveMotion: return "Move slower."
+            case .insufficientFeatures: return "Point at a brighter area."
+            case .relocalizing: return "Restoring map."
+            default: return "Move the \(deviceWord) slowly."
+            }
+        }
     }
 
     func stop(reason: String = "Stopped. Start when you are ready.") {
@@ -610,10 +896,27 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         diagnostics = "No active capture"
         message = reason
         enrollNextFrame = 0
+        narrator.reset()
+        statusAnnouncer.reset()
+        trackingStatusActive = false
+        abnormalSince = nil
+        trackingTrouble = false
+        scene = []
+        spokenGuidance = ""
         feedback.stop()
     }
 
-    func repeatGuidance() { feedback.announce(message, force: true) }
+    /// Says the current guidance again now. In Describe mode: everything in view.
+    func repeatGuidance() {
+        if running && mode == .describe && !demoMode {
+            feedback.say(Phrase.summary(scene))
+            narrator.markSpoken(Phrase.groups(scene).map(\.category), now: ProcessInfo.processInfo.systemUptime)
+        } else if running && !spokenGuidance.isEmpty {
+            feedback.say(spokenGuidance)
+        } else {
+            feedback.say(message)
+        }
+    }
 
     func testSamplePhoto() {
         guard !running, !starting, !busy else { return }
@@ -635,7 +938,7 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 }
                 self.tracking = "Sample photo · camera off"
                 self.diagnostics = "Real model inference on the repository sample · no live camera or depth"
-                self.feedback.announce(result.message, force: true)
+                self.feedback.say(result.message)
             }
         }
     }
@@ -653,46 +956,76 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func showDemoStep() {
-        let examples = [
+        let examples = mode == .describe ? [
+            "Demo: chair ahead, 2 meters. Door left.",
+            "Demo: person right, 3 meters.",
+            "Demo: table ahead, 1.2 meters.",
+            "Demo hazard: chair ahead. Pause and check your surroundings.",
+            "Demo: nothing recognized in view."
+        ] : [
             "Demo: searching for your \(target).",
-            "Demo: \(target) is to your left, about 3 meters away.",
-            "Demo: \(target) is ahead, about 1 meter away.",
+            "Demo: \(target) left, 3 meters.",
+            "Demo: \(target) ahead, 1 meter.",
             "Demo hazard: chair ahead. Pause and check your surroundings.",
             "Demo: you reached the target area."
         ]
         message = examples[demoStep]
-        feedback.announce(message, hazard: demoStep == 3, distance: demoStep == 2 ? 1 : nil, force: true)
+        spokenGuidance = demoStep == 3 ? "Demo. Caution, chair ahead." : message
+        if demoStep == 3 { feedback.hazard(spokenGuidance) } else { feedback.say(message) }
     }
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
         guard running, !demoMode else { return }
         lastFrameAt = Date()
+        let now = ProcessInfo.processInfo.systemUptime
+        // Frames arrive about 60 times a second: publish only changes, or the whole screen
+        // redraws constantly under VoiceOver.
+        var state = tracking
         switch frame.camera.trackingState {
         case .normal:
-            tracking = "Tracking normal"
-            waitingForRelocalization = false
-            recovery.update(normal: true, relocalizing: false, now: ProcessInfo.processInfo.systemUptime)
-        case .notAvailable: tracking = "Tracking unavailable"
+            state = "Tracking normal"
+            if waitingForRelocalization { waitingForRelocalization = false }
+            recovery.update(normal: true, relocalizing: false, now: now)
+        case .notAvailable: state = "Tracking unavailable"
         case .limited(let reason):
             switch reason {
-            case .excessiveMotion: tracking = "Move the device more slowly"
-            case .insufficientFeatures: tracking = "Point toward a well-lit, textured area"
+            case .excessiveMotion: state = "Move the device more slowly"
+            case .insufficientFeatures: state = "Point toward a well-lit, textured area"
             case .relocalizing:
-                tracking = "Restoring saved coordinates"
-                waitingForRelocalization = true
-                recovery.update(normal: false, relocalizing: true, now: ProcessInfo.processInfo.systemUptime)
-            default: tracking = "Initializing tracking"
+                state = "Restoring saved coordinates"
+                if !waitingForRelocalization { waitingForRelocalization = true }
+                recovery.update(normal: false, relocalizing: true, now: now)
+            default: state = "Initializing tracking"
             }
+        }
+        if tracking != state { tracking = state }
+        if case .normal = frame.camera.trackingState {
+            abnormalSince = nil
+            if trackingTrouble { trackingTrouble = false }
+        } else {
+            if abnormalSince == nil { abnormalSince = now }
+            // Offer "Restart tracking" only for lasting trouble, not a moment of fast motion.
+            if let since = abnormalSince, now - since > 4, !trackingTrouble { trackingTrouble = true }
         }
         guard case .normal = frame.camera.trackingState else {
             if motionWasNormal { worker.async { self.backend.resetMotion() } }
             motionWasNormal = false
             worldNavigator.reset()
-            message = waitingForRelocalization
+            let explanation = waitingForRelocalization
                 ? "Restoring saved coordinates. Live finding will restart automatically if alignment does not finish."
                 : "\(tracking). Waiting for reliable tracking."
-            feedback.pauseGuidance(message)
+            if message != explanation { message = explanation }
+            // Cues imply a live target, so they stop at once. Speech is left to finish, and the
+            // problem is spoken only if it lasts: tracking often flickers for a moment.
+            feedback.stopCues()
+            statusAnnouncer.update(trackingPhrase(frame.camera.trackingState), now: now)
+            trackingStatusActive = true
+            speakDueStatus()
             return
+        }
+        if trackingStatusActive {
+            statusAnnouncer.update(nil, now: now)
+            trackingStatusActive = false
         }
         motionWasNormal = true
         updateGeometry(frame)
@@ -706,10 +1039,12 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
         let token = generation
         let currentSession = sessionID
         let currentFrame = frameID
-        let selectedTarget = target
+        // Describe mode sends no target: the pipeline reports everything it recognizes.
+        let describing = mode == .describe
+        let selectedTarget = describing ? "" : target
         let submittedAt = Date()
-        let personal = personalName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let enrollment = enrollNextFrame
+        let personal = describing ? "" : personalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let enrollment = describing ? 0 : enrollNextFrame
         enrollNextFrame = 0
         let resolution = frame.camera.imageResolution
         let position = frame.camera.transform.columns.3
@@ -722,8 +1057,9 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                 self.busy = false
                 guard self.generation == token, self.running else { return }
                 guard enrollment != 0 || Date().timeIntervalSince(submittedAt) <= 2 else {
+                    // A stale result is discarded; cues stop and the watchdog reports a lasting pause.
                     self.message = "Guidance paused. Waiting for a fresh result."
-                    self.feedback.pauseGuidance(self.message)
+                    self.feedback.stopCues()
                     return
                 }
                 guard let latest = self.session.currentFrame,
@@ -736,34 +1072,105 @@ final class NavigatorModel: NSObject, ObservableObject, ARSessionDelegate {
                         width: result.doorWidth, now: Date().timeIntervalSince1970)
                     self.doorStatus = "Door candidate observed. Stable matches near mapped walls are saved automatically."
                 } else { self.doorStatus = "Learning available doors in the background." }
-                if result.status == "found", result.targetWorld.count == 3 {
-                    let identity = personal.isEmpty ? "category:" + self.canonicalCategory(selectedTarget) : "personal:" + personal
-                    self.world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
-                        y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
-                    if Date().timeIntervalSince(self.lastWorldWrite) > 10 { self.persistWorld() }
-                    self.worldNavigator.reset()
-                    self.nearbySearch.reset()
-                }
-                self.message = result.status == "searching" && enrollment == 0
-                    ? (self.routeGuidance(latest, nativeTarget: result.targetWorld) ?? result.message) : result.message
+                self.rememberScene(result.scene)
                 if enrollment != 0 || Date().timeIntervalSince(self.lastListRefresh) >= 3 { self.refreshSavedState() }
-                // An unavailable response must cancel prior target feedback.
-                if result.status == "unavailable" || result.status == "invalidFrame" { self.feedback.pauseGuidance(result.message) }
-                if result.status != "unavailable" && result.status != "invalidFrame" {
-                    let distance = result.distanceMeters.isFinite && result.distanceMeters >= 0 ? result.distanceMeters : nil
-                    self.feedback.announce(self.message, hazard: result.status == "hazard", distance: distance)
+                let now = ProcessInfo.processInfo.systemUptime
+                let items = result.scene.compactMap { object -> SceneItem? in
+                    guard let direction = CueDirection(word: object.direction) else { return nil }
+                    let measured = object.distanceMeters.isFinite && object.distanceMeters >= 0
+                    return SceneItem(category: object.category, direction: direction,
+                                     distance: measured ? object.distanceMeters : nil)
+                }
+                self.scene = items
+                self.narrator.observe(items, now: now)
+                let distance = result.distanceMeters.isFinite && result.distanceMeters >= 0 ? result.distanceMeters : nil
+                switch result.status {
+                case "unavailable", "invalidFrame":
+                    // No cues on a failed frame; "Paused" is spoken only if failures continue.
+                    self.message = result.message
+                    self.feedback.stopCues()
+                    self.statusAnnouncer.update("Paused.", now: now)
+                    self.speakDueStatus()
+                    return
+                case "hazard":
+                    self.statusAnnouncer.update(nil, now: now)
+                    self.message = result.message
+                    self.spokenGuidance = Phrase.hazard(native: result.message)
+                    self.feedback.hazard(self.spokenGuidance)
+                default:
+                    self.statusAnnouncer.update(nil, now: now)
+                    if enrollment != 0 {
+                        // The answer to a button press: always say whether the view was saved.
+                        self.message = result.message
+                        self.feedback.say(Phrase.spoken(native: result.message))
+                    } else if describing {
+                        self.message = Phrase.display(items)
+                        self.spokenGuidance = ""
+                        if self.autoDescribe, let next = self.narrator.next(now: now),
+                           self.feedback.say(next.text, key: next.text, priority: .routine) {
+                            self.narrator.markSpoken(next.categories, now: now)
+                        }
+                    } else {
+                        self.handleFindResult(result, frame: latest, distance: distance,
+                                              personal: personal, target: selectedTarget)
+                    }
                 }
             }
         }
     }
 
+    /// Automatic memory for Find mode: where each object type is usually seen. People and cars
+    /// move and are not stored; the native pipeline applies the same rule to last-seen places.
+    private func rememberScene(_ objects: [NavigatorSceneObject]) {
+        var memory = world
+        let before = memory.observations.count, latest = memory.observations.map(\.lastSeen).max()
+        let now = Date().timeIntervalSince1970
+        for object in objects where object.world.count == 3 && object.confidence >= 0.4 {
+            let name = canonicalCategory(object.category)
+            guard name != "person" && name != "car" else { continue }
+            memory.observe(item: "category:" + name, point: MapPoint(x: object.world[0].doubleValue,
+                y: object.world[1].doubleValue, z: object.world[2].doubleValue), now: now)
+        }
+        guard memory.observations.count != before || memory.observations.map(\.lastSeen).max() != latest else { return }
+        world = memory
+        if Date().timeIntervalSince(lastWorldWrite) > 10 { persistWorld() }
+    }
+
+    private func handleFindResult(_ result: NavigatorResult, frame: ARFrame, distance: Double?,
+                                  personal: String, target selectedTarget: String) {
+        guard result.status == "found" else {
+            let guidance = routeGuidance(frame, nativeTarget: result.targetWorld)
+            message = guidance.display
+            spokenGuidance = guidance.spoken
+            feedback.say(guidance.spoken, key: Phrase.key(guidance.spoken, distance: nil), priority: .routine)
+            return
+        }
+        if result.targetWorld.count == 3 {
+            let identity = personal.isEmpty ? "category:" + canonicalCategory(selectedTarget) : "personal:" + personal
+            world.observe(item: identity, point: MapPoint(x: result.targetWorld[0].doubleValue,
+                y: result.targetWorld[1].doubleValue, z: result.targetWorld[2].doubleValue), now: Date().timeIntervalSince1970)
+            if Date().timeIntervalSince(lastWorldWrite) > 10 { persistWorld() }
+            worldNavigator.reset()
+            nearbySearch.reset()
+        }
+        message = result.message
+        // Repeating cues while the target stays in view; they fade out when it is lost.
+        let cue = ProximityCue.parse(result.message, distance: distance)
+        feedback.updateProximity(cue)
+        spokenGuidance = Phrase.found(personal.isEmpty ? selectedTarget : personal,
+                                      direction: cue?.direction ?? .ahead, distance: distance)
+        if feedback.say(spokenGuidance, key: Phrase.key(spokenGuidance, distance: distance), priority: .routine) {
+            feedback.foundCue(distance: distance)
+        }
+    }
+
     func sessionWasInterrupted(_ session: ARSession) {
         stop(reason: "Camera interrupted. Start again when ready.")
-        repeatGuidance()
+        feedback.say("Camera interrupted. Stopped.")
     }
 
     func session(_ session: ARSession, didFailWithError error: Error) {
         stop(reason: "AR session failed: \(error.localizedDescription). Try starting again.")
-        repeatGuidance()
+        feedback.say("Camera error. Stopped.")
     }
 }

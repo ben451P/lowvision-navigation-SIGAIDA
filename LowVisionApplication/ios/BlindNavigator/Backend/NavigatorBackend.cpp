@@ -69,7 +69,8 @@ Result Backend::sample(const std::string &path) {
 }
 Result Backend::process(const Frame &f, const std::string &target, const std::string &personal,
                         int enrollment) {
-    if (f.sessionID.empty() || target.empty() || !std::isfinite(f.timestamp) || !f.y.data ||
+    // An empty target is valid: it requests a scene description instead of a search.
+    if (f.sessionID.empty() || !std::isfinite(f.timestamp) || !f.y.data ||
         !f.cbcr.data || !f.y.width || !f.y.height || f.y.width > 8192 || f.y.height > 8192 ||
         f.y.bytesPerRow < f.y.width || f.cbcr.bytesPerRow < f.cbcr.width * 2 ||
         f.cbcr.width * 2 != f.y.width || f.cbcr.height * 2 != f.y.height ||
